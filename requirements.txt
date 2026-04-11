@@ -1,0 +1,7 @@
+torch>=2.0
+torchinfo
+numpy
+scipy
+scikit-learn
+xgboost
+pyyaml
