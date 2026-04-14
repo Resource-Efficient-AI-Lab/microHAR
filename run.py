@@ -93,6 +93,9 @@ def run_experiment(
         csv_file=results_cfg.get("csv_file", "results.csv"),
     )
 
+    # Remove old results for this model+dataset before logging new ones
+    logger.remove_existing(model_name, dataset_name)
+
     fold_metrics: List[Dict[str, float]] = []
 
     for fold, (train_idx, test_idx) in enumerate(
@@ -152,7 +155,7 @@ def run_experiment(
                 efficiency = fold_metrics[0].get("_efficiency", {})
 
         print(
-            f"  Results → wf1={metrics['weighted_f1']:.4f} "
+            f"  Results: wf1={metrics['weighted_f1']:.4f} "
             f"acc={metrics['accuracy']:.4f} mf1={metrics['macro_f1']:.4f}"
         )
 

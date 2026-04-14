@@ -15,12 +15,17 @@ COLUMNS = [
     "params_k",
     "size_kb",
     "latency_ms",
+    "cpu_avg_pct",
+    "ram_peak_mb",
+    "gpu_util_pct",
+    "gpu_mem_mb",
+    "gpu_power_w",
     "energy_uj",
 ]
 
 
 class ResultsLogger:
-    """Append experiment results to a CSV file."""
+    """Append experiment results to a CSV file, deduplicating on rerun."""
 
     def __init__(self, output_dir: str, csv_file: str = "results.csv"):
         os.makedirs(output_dir, exist_ok=True)
@@ -29,6 +34,28 @@ class ResultsLogger:
             with open(self.path, "w", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=COLUMNS)
                 writer.writeheader()
+
+    def _read_all(self) -> List[Dict]:
+        rows = []
+        if os.path.isfile(self.path):
+            with open(self.path, "r", newline="") as f:
+                reader = csv.DictReader(f)
+                for r in reader:
+                    rows.append(r)
+        return rows
+
+    def _write_all(self, rows: List[Dict]):
+        with open(self.path, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=COLUMNS)
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({k: row.get(k, "") for k in COLUMNS})
+
+    def remove_existing(self, model_name: str, dataset_name: str):
+        """Remove all rows for a model+dataset combo before logging new results."""
+        rows = self._read_all()
+        rows = [r for r in rows if not (r["model"] == model_name and r["dataset"] == dataset_name)]
+        self._write_all(rows)
 
     def log(self, row: Dict[str, float]):
         """Append one row to the CSV."""
