@@ -60,25 +60,25 @@ def profile_model(
     model: nn.Module,
     num_channels: int,
     window_size: int,
-    batch_size: int = 128,
+    batch_size: int = 1,
     device: torch.device = torch.device("cpu"),
     n_warmup: int = 10,
     n_runs: int = 100,
 ) -> Dict[str, float]:
-    """Profile a DL model for efficiency metrics.
+    """Profile a DL model for single-sample inference efficiency.
 
     Returns
     -------
     dict with keys:
         params_k        : trainable parameters (thousands)
         size_kb         : model size FP32 (KB)
-        latency_ms      : avg inference latency per batch (ms)
+        latency_ms      : avg single-sample inference latency (ms)
         cpu_avg_pct     : avg CPU utilization during inference (%)
         ram_peak_mb     : peak process RAM during inference (MB)
         gpu_util_pct    : GPU utilization during inference (%)
         gpu_mem_mb      : GPU memory used during inference (MB)
         gpu_power_w     : GPU power draw during inference (W)
-        energy_uj       : estimated energy per batch (uJ)
+        energy_uj       : estimated energy per single inference (uJ)
     """
     model = model.to(device)
     model.eval()
