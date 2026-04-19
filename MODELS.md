@@ -58,6 +58,17 @@ The following settings are **uniform across every run**, so all models are compa
   - Training uses our harness defaults (AdamW, lr=1e-3, cosine warm restarts) instead of paper's (Adam, lr=0.01 with linear warmup + cosine decay, gradient clipping at norm=1).
 - **Params (UCI HAR):** 421.7K
 
+### `mobilenet` — MobileNet (1D adaptation)
+- **Source:** Paper only
+- **Paper:** Howard et al., "MobileNets: Efficient CNNs for Mobile Vision Applications", arXiv:1704.04861, 2017
+- **Default config (ours):** α=0.25 width multiplier, 13 depthwise-separable blocks, full Table 1 channel schedule
+- **Deviations:**
+  - ⚠️ **2D → 1D adaptation.** Original uses Conv2d for images; we use Conv1d along the temporal axis with sensor channels as input channels. Stride 2 downsampling happens along time only.
+  - ⚠️ **Input resolution.** Original designed for 224-length spatial; UCI HAR window is 128. Five stride-2 downsamplings reduce 128 → 4 timesteps at the final block. Still fits but marginal for deeper configs.
+  - ⚠️ **α=0.25 default.** Paper evaluates α in {1.0, 0.75, 0.5, 0.25}; we use the smallest (0.25) to keep model small for HAR. 1.0 would give ~3.2M params.
+  - BN+ReLU after both depthwise and pointwise convs (matching paper). Paper mentions ReLU; some TF references use ReLU6 — we use plain ReLU following the paper text.
+- **Params (UCI HAR):** 207.2K
+
 ### `mlp_har` — MLP-HAR
 - **Source:** Paper only (no public code fetched)
 - **Paper:** Zhou et al., "MLP-HAR: Boosting Performance and Efficiency of HAR Models on Edge Devices with Purely Fully Connected Layers", ISWC 2024
@@ -77,6 +88,7 @@ The following settings are **uniform across every run**, so all models are compa
 | Model | Params | W-F1 (mean +/- std) | Latency | GPU Mem | Energy/infer |
 |---|---|---|---|---|---|
 | tinyhar_gru | 21.4K | 0.9245 +/- 0.030 | 13.6 ms | 24.5 MB | 895,551 uJ |
+| mobilenet | 207.2K | 0.9151 +/- 0.032 | 3.7 ms | 18.9 MB | **200,914 uJ** |
 | deepconvlstm | 556.4K | 0.9394 +/- 0.018 | 3.0 ms | 40.2 MB | 262,527 uJ |
 | tcn | 206.8K | 0.9453 +/- 0.021 | 3.1 ms | 18.9 MB | 309,472 uJ |
 | mlp_har | 45.4K | 0.9304 +/- 0.022 | 3.0 ms | 17.6 MB | 287,982 uJ |
@@ -86,6 +98,7 @@ The following settings are **uniform across every run**, so all models are compa
 
 ## Changelog
 
+- **2026-04-14** — Added `mobilenet` (MobileNet 1D adaptation, α=0.25, 207K params, W-F1 0.915, lowest energy/inference so far).
 - **2026-04-14** — Added `mlp_har` (MLP-HAR, 45.4K params, W-F1 0.930).
 - **2026-04-14** — Added `mlp_mixer` (MLP-Mixer for HAR, 421.7K params, W-F1 0.965).
 - **2026-04-14** — Added `tcn` (Temporal Convolutional Network, 206.8K params, W-F1 0.945).
