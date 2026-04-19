@@ -1,0 +1,95 @@
+# Model Implementation Log
+
+Tracks every model registered in the harness, its source, and any **deviations** from the reference implementation or paper. Use this to judge whether head-to-head comparisons are fair.
+
+---
+
+## Training/Evaluation Harness (applies to ALL models)
+
+The following settings are **uniform across every run**, so all models are compared fairly against each other — but results here are NOT directly comparable to numbers reported in the original papers (which use different CV strategies, optimizers, LR schedules, etc.).
+
+| Setting | Value |
+|---|---|
+| Dataset | UCI HAR (9 channels, window=128, stride=64) |
+| CV | 5-fold subject-grouped, seed=42 |
+| Optimizer | AdamW, lr=1e-3, weight_decay=1e-4 |
+| Scheduler | CosineAnnealingWarmRestarts (T_0=10) |
+| Max epochs | 100 |
+| Early stopping | Patience 15 on macro-F1 |
+| Batch size | 128 |
+| Loss | CrossEntropy |
+| Profiling | batch_size=1 (single-inference), CUDA on RTX 5090 Laptop |
+
+---
+
+## Registered Models
+
+### `tinyhar_gru` — TinyHAR (GRU backbone)
+- **Source:** [teco-kit/ISWC22-HAR](https://github.com/teco-kit/ISWC22-HAR/blob/main/models/TinyHAR.py)
+- **Paper:** Zhou et al., "TinyHAR: A Lightweight Deep Learning Model Designed for HAR", ACM ISWC 2022
+- **Default config:** filter_num=20, 4 conv layers, cross-channel attn + filter aggregation, temporal GRU + FC aggregation
+- **Deviations:**
+  - ⚠️ Fixed a dimension mismatch in the original code. The "filter" cross-channel aggregation path initializes with `2*filter_num` but the conv stack only outputs `filter_num`. I changed `2*filter_num` → `filter_num` throughout the non-FC paths for consistency. **This makes the model smaller than what the paper may have intended (21.4K vs expected ~22K, so close in scale).** Either the original has a bug in the default config, or only the "FC" aggregation path was tested.
+- **Params (UCI HAR):** 21.4K
+
+### `deepconvlstm` — DeepConvLSTM
+- **Source:** [STRCWearlab/DeepConvLSTM](https://github.com/STRCWearlab/DeepConvLSTM) (Lasagne/Theano notebook)
+- **Paper:** Ordonez & Roggen, "Deep Convolutional and LSTM Recurrent Neural Networks for Multimodal Wearable Activity Recognition", Sensors 2016
+- **Default config:** 4x Conv2d(5,1) @ 64 filters, 2x LSTM @ 128 hidden, last timestep → FC
+- **Deviations:**
+  - ✅ Direct port. Same layers, same hyperparameters, no dropout, no BatchNorm — matches the reference.
+- **Params (UCI HAR):** 556.4K (expected to scale with sensor channel count)
+
+### `tcn` — Temporal Convolutional Network
+- **Source:** [locuslab/TCN](https://github.com/locuslab/TCN/blob/master/TCN/tcn.py)
+- **Paper:** Bai et al., "An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling", arXiv:1803.01271, 2018
+- **Default config:** 4 levels, kernel_size=7, nhid=64, dropout=0.05, weight normalization
+- **Deviations:**
+  - ✅ Direct port. Only change: swapped deprecated `torch.nn.utils.weight_norm` for `torch.nn.utils.parametrizations.weight_norm` (functionally equivalent).
+- **Params (UCI HAR):** 206.8K
+
+### `mlp_mixer` — MLP-Mixer for HAR
+- **Source:** [KMC07/MLPMixerHAR](https://github.com/KMC07/MLPMixerHAR) (code referenced but not fetched)
+- **Paper:** Ojiako & Farrahi, "MLPs Are All You Need for Human Activity Recognition", Applied Sciences 2023
+- **Default config (ours):** 6 layers, embed_dim=128, token_dim=64, channel_dim=256, patch_size=(8, 9)
+- **Deviations:**
+  - ⚠️ **Much smaller model than the paper.** Paper specs: 10 layers, embed=512, token_dim=256, channel_dim=2048 for large datasets (21M params), or channel_dim=512 for smaller ones (5M params). Ours is ~422K params — roughly 12–50x smaller.
+  - ⚠️ **Non-square patches.** Paper uses square P×P patches (P=11 for Opportunity, P=9 for Daphnet). UCI HAR's window=128 and C=9 have no common divisor >1, so I use (P_t=8, P_c=9) = non-square patches. Produces 16 patches, similar in scale to Daphnet's 14.
+  - Training uses our harness defaults (AdamW, lr=1e-3, cosine warm restarts) instead of paper's (Adam, lr=0.01 with linear warmup + cosine decay, gradient clipping at norm=1).
+- **Params (UCI HAR):** 421.7K
+
+### `mlp_har` — MLP-HAR
+- **Source:** Paper only (no public code fetched)
+- **Paper:** Zhou et al., "MLP-HAR: Boosting Performance and Efficiency of HAR Models on Edge Devices with Purely Fully Connected Layers", ISWC 2024
+- **Default config (ours):** T=8, τ=16, f=9 (auto-capped), d=6, N=2, σ=2
+- **Deviations:**
+  - ⚠️ **FFT bin count mismatch.** Paper states f=16 for τ=16, but `torch.fft.rfft(len=16)` only produces 9 complex bins. I cap f = τ//2 + 1 = 9. The paper may use full complex FFT (redundant for real-valued signals), or duplicate/zero-pad — unclear. This is a **material difference** in the frequency branch width.
+  - ⚠️ **Shrink ratio σ not specified in paper.** I default to σ=2 (halving in the bottleneck FC).
+  - ⚠️ **Textual ambiguity resolved against Figure 1(c).** Paper text says the second FC in temporal mixing "restores it to 2d", but the figure shows 2dT. I followed the figure (which makes dimensional sense for the skip connection).
+  - Training uses our harness defaults (AdamW, lr=1e-3) instead of paper's (Adam, lr=1e-4, decay 0.9 every 7 stagnant epochs, batch=256).
+  - CV: paper uses LOSO, ours is 5-fold subject-grouped.
+- **Params (UCI HAR):** 45.4K
+
+---
+
+## Results (see [results/results.csv](results/results.csv) for raw numbers)
+
+| Model | Params | W-F1 (mean +/- std) | Latency | GPU Mem | Energy/infer |
+|---|---|---|---|---|---|
+| tinyhar_gru | 21.4K | 0.9245 +/- 0.030 | 13.6 ms | 24.5 MB | 895,551 uJ |
+| deepconvlstm | 556.4K | 0.9394 +/- 0.018 | 3.0 ms | 40.2 MB | 262,527 uJ |
+| tcn | 206.8K | 0.9453 +/- 0.021 | 3.1 ms | 18.9 MB | 309,472 uJ |
+| mlp_har | 45.4K | 0.9304 +/- 0.022 | 3.0 ms | 17.6 MB | 287,982 uJ |
+| mlp_mixer | 421.7K | **0.9654 +/- 0.011** | 3.0 ms | 20.5 MB | 369,472 uJ |
+
+---
+
+## Changelog
+
+- **2026-04-14** — Added `mlp_har` (MLP-HAR, 45.4K params, W-F1 0.930).
+- **2026-04-14** — Added `mlp_mixer` (MLP-Mixer for HAR, 421.7K params, W-F1 0.965).
+- **2026-04-14** — Added `tcn` (Temporal Convolutional Network, 206.8K params, W-F1 0.945).
+- **2026-04-14** — Added `deepconvlstm` (Ordonez & Roggen 2016, 556.4K params, W-F1 0.939).
+- **2026-04-14** — Switched profiler to single-sample inference (batch=1) instead of training-batch (batch=128).
+- **2026-04-14** — Added `tinyhar_gru` (TinyHAR with GRU backbone, 21.4K params, W-F1 0.925).
+- **2026-04-09** — Initial harness (data loaders, CV, trainer, profiler, logger).

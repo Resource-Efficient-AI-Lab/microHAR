@@ -5,3 +5,4 @@ from . import tinyhar  # noqa: F401
 from . import deepconvlstm  # noqa: F401
 from . import tcn  # noqa: F401
 from . import mlp_mixer  # noqa: F401
+from . import mlp_har  # noqa: F401
