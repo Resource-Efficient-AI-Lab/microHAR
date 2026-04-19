@@ -58,6 +58,18 @@ The following settings are **uniform across every run**, so all models are compa
   - Training uses our harness defaults (AdamW, lr=1e-3, cosine warm restarts) instead of paper's (Adam, lr=0.01 with linear warmup + cosine decay, gradient clipping at norm=1).
 - **Params (UCI HAR):** 421.7K
 
+### `xtinyhar` — XTinyHAR (student only)
+- **Source:** [Ism-ail11/XTinyHAR](https://github.com/Ism-ail11/XTinyHAR)
+- **Paper:** Lamaakal et al., "A tiny inertial transformer for human activity recognition via multimodal knowledge distillation and explainable AI", Scientific Reports 15, 42335 (2025)
+- **Default config (ours):** patch_size=16 (for W=128), dim=128, depth=2, heads=4, mlp_ratio=2.0, dropout=0.1
+- **Architecture:** ViT-style transformer over IMU patches — `PatchEmbed1D` → CLS + learned positional embed → 2x Pre-LN MHSA + MLP layers → CLS → FC
+- **Deviations:**
+  - ⚠️ **No knowledge distillation.** Paper's contribution is multimodal KD (skeleton teacher → IMU student). UCI HAR has no skeleton modality, so we train the student standalone with CE loss. This is the primary deviation — the student is architecturally identical but misses the performance boost from distillation.
+  - ⚠️ **Patch size adapted.** Paper uses patch_size=20 for W=100. We use patch_size=16 for W=128 (128/16 = 8 patches).
+  - ⚠️ **No dynamic patching.** Paper describes data-time dynamic patch sizing based on motion variance; we use fixed patch size.
+  - Model returns only logits (paper's version also returns attention maps for XAI).
+- **Params (UCI HAR):** 285.8K
+
 ### `tinierhar` — TinierHAR
 - **Source:** [zhaxidele/TinierHAR](https://github.com/zhaxidele/TinierHAR)
 - **Paper:** Bian et al., "TinierHAR: Towards Ultra-Lightweight Deep Learning Models for Efficient Human Activity Recognition on Edge Devices", arXiv:2507.07949, 2025
@@ -102,6 +114,7 @@ The following settings are **uniform across every run**, so all models are compa
 | mlp_har | 45.4K | 0.9304 +/- 0.022 | 3.0 ms | **17.6 MB** | 287,982 uJ |
 | mobilenet | 207.2K | 0.9151 +/- 0.032 | 3.7 ms | 18.9 MB | **200,914 uJ** |
 | tcn | 206.8K | 0.9453 +/- 0.021 | 3.1 ms | 18.9 MB | 309,472 uJ |
+| xtinyhar | 285.8K | 0.9538 +/- 0.015 | **2.4 ms** | 19.5 MB | 224,922 uJ |
 | mlp_mixer | 421.7K | **0.9654 +/- 0.011** | 3.0 ms | 20.5 MB | 369,472 uJ |
 | deepconvlstm | 556.4K | 0.9394 +/- 0.018 | 3.0 ms | 40.2 MB | 262,527 uJ |
 
@@ -109,6 +122,7 @@ The following settings are **uniform across every run**, so all models are compa
 
 ## Changelog
 
+- **2026-04-14** — Added `xtinyhar` (inertial transformer student, 285.8K params, W-F1 0.954, fastest inference at 2.4ms). KD teacher path skipped (no skeleton modality in UCI HAR).
 - **2026-04-14** — Added `tinierhar` (ultra-lightweight HAR, 9.6K params, W-F1 0.959 — best accuracy-per-param ratio).
 - **2026-04-14** — Added `mobilenet` (MobileNet 1D adaptation, α=0.25, 207K params, W-F1 0.915, lowest energy/inference so far).
 - **2026-04-14** — Added `mlp_har` (MLP-HAR, 45.4K params, W-F1 0.930).
