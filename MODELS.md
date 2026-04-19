@@ -58,6 +58,16 @@ The following settings are **uniform across every run**, so all models are compa
   - Training uses our harness defaults (AdamW, lr=1e-3, cosine warm restarts) instead of paper's (Adam, lr=0.01 with linear warmup + cosine decay, gradient clipping at norm=1).
 - **Params (UCI HAR):** 421.7K
 
+### `tinierhar` — TinierHAR
+- **Source:** [zhaxidele/TinierHAR](https://github.com/zhaxidele/TinierHAR)
+- **Paper:** Bian et al., "TinierHAR: Towards Ultra-Lightweight Deep Learning Models for Efficient Human Activity Recognition on Edge Devices", arXiv:2507.07949, 2025
+- **Default config:** nb_filters=4, nb_conv_blocks=4 (extra), nb_units_gru=16, kernel=5, dropout=0.3
+- **Architecture:** 2x residual DS-conv + maxpool blocks, M x DS-conv + residual blocks (no pool), BiGRU(16), Bahdanau attention, FC classifier
+- **Deviations:**
+  - ✅ Direct port matching the reference repo. No dimension issues.
+  - The YAML params `filter_scaling_factor`, `batch_norm`, `dilation` from reference config are ignored — we hardcode BN on and dilation=1 (same as reference code).
+- **Params (UCI HAR):** 9.6K — smallest model in the harness
+
 ### `mobilenet` — MobileNet (1D adaptation)
 - **Source:** Paper only
 - **Paper:** Howard et al., "MobileNets: Efficient CNNs for Mobile Vision Applications", arXiv:1704.04861, 2017
@@ -87,17 +97,19 @@ The following settings are **uniform across every run**, so all models are compa
 
 | Model | Params | W-F1 (mean +/- std) | Latency | GPU Mem | Energy/infer |
 |---|---|---|---|---|---|
+| **tinierhar** | **9.6K** | 0.9586 +/- 0.009 | 3.0 ms | 32.5 MB | 250,904 uJ |
 | tinyhar_gru | 21.4K | 0.9245 +/- 0.030 | 13.6 ms | 24.5 MB | 895,551 uJ |
+| mlp_har | 45.4K | 0.9304 +/- 0.022 | 3.0 ms | **17.6 MB** | 287,982 uJ |
 | mobilenet | 207.2K | 0.9151 +/- 0.032 | 3.7 ms | 18.9 MB | **200,914 uJ** |
-| deepconvlstm | 556.4K | 0.9394 +/- 0.018 | 3.0 ms | 40.2 MB | 262,527 uJ |
 | tcn | 206.8K | 0.9453 +/- 0.021 | 3.1 ms | 18.9 MB | 309,472 uJ |
-| mlp_har | 45.4K | 0.9304 +/- 0.022 | 3.0 ms | 17.6 MB | 287,982 uJ |
 | mlp_mixer | 421.7K | **0.9654 +/- 0.011** | 3.0 ms | 20.5 MB | 369,472 uJ |
+| deepconvlstm | 556.4K | 0.9394 +/- 0.018 | 3.0 ms | 40.2 MB | 262,527 uJ |
 
 ---
 
 ## Changelog
 
+- **2026-04-14** — Added `tinierhar` (ultra-lightweight HAR, 9.6K params, W-F1 0.959 — best accuracy-per-param ratio).
 - **2026-04-14** — Added `mobilenet` (MobileNet 1D adaptation, α=0.25, 207K params, W-F1 0.915, lowest energy/inference so far).
 - **2026-04-14** — Added `mlp_har` (MLP-HAR, 45.4K params, W-F1 0.930).
 - **2026-04-14** — Added `mlp_mixer` (MLP-Mixer for HAR, 421.7K params, W-F1 0.965).

@@ -7,3 +7,4 @@ from . import tcn  # noqa: F401
 from . import mlp_mixer  # noqa: F401
 from . import mlp_har  # noqa: F401
 from . import mobilenet  # noqa: F401
+from . import tinierhar  # noqa: F401
