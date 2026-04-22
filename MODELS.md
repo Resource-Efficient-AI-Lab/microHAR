@@ -58,6 +58,20 @@ The following settings are **uniform across every run**, so all models are compa
   - Training uses our harness defaults (AdamW, lr=1e-3, cosine warm restarts) instead of paper's (Adam, lr=0.01 with linear warmup + cosine decay, gradient clipping at norm=1).
 - **Params (UCI HAR):** 421.7K
 
+### Hybrid Architectural Study (~20K param budget)
+
+Shared 2x Conv1d+BN+ReLU+MaxPool(2) CNN front (same as MicroBi-ConvLSTM, ~2K params), swapping only the temporal backend. Isolates which post-conv aggregation strategy is best at a fixed compute budget. All registered in `src/models/hybrids.py`.
+
+| Name | Backend | Hidden | Params |
+|---|---|---|---|
+| `conv_mlp` | Flatten → FC(H=32) → FC | 32 | 18.7K |
+| `conv_bigru` | BiGRU(45) + last timestep | 45 | 19.7K |
+| `conv_bilstm` | BiLSTM(38) + last timestep | 38 | 19.6K |
+| `conv_bilstm_attn` | BiLSTM(38) + Bahdanau attention pool | 38 | 19.7K |
+| `conv_transformer` | Linear(16→32) + 2x Pre-LN MHSA+MLP + mean pool | 32 | 21.0K |
+
+**Finding:** At 20K params, conv_transformer wins accuracy (94.7%), conv_bilstm wins efficiency (1.6ms, 128K uJ). All beat TinyHAR_GRU (92.5%) at similar or smaller param counts — the shared conv front is doing real work.
+
 ### `microbi_convlstm` — MicroBi-ConvLSTM
 - **Source:** Paper only
 - **Paper:** Mandal, "MicroBi-ConvLSTM: An Ultra-Lightweight Efficient Model for Human Activity Recognition on Resource Constrained Devices", arXiv:2602.06523, 2026
@@ -118,10 +132,12 @@ The following settings are **uniform across every run**, so all models are compa
 
 ## Results (see [results/results.csv](results/results.csv) for raw numbers)
 
+**Paper-based models:**
+
 | Model | Params | W-F1 (mean +/- std) | Latency | GPU Mem | Energy/infer |
 |---|---|---|---|---|---|
 | **tinierhar** | **9.6K** | 0.9586 +/- 0.009 | 3.0 ms | 32.5 MB | 250,904 uJ |
-| microbi_convlstm | 10.5K | 0.9405 +/- 0.026 | **1.7 ms** | 32.5 MB | **127,170 uJ** |
+| microbi_convlstm | 10.5K | 0.9405 +/- 0.026 | 1.7 ms | 32.5 MB | 127,170 uJ |
 | tinyhar_gru | 21.4K | 0.9245 +/- 0.030 | 13.6 ms | 24.5 MB | 895,551 uJ |
 | mlp_har | 45.4K | 0.9304 +/- 0.022 | 3.0 ms | **17.6 MB** | 287,982 uJ |
 | mobilenet | 207.2K | 0.9151 +/- 0.032 | 3.7 ms | 18.9 MB | 200,914 uJ |
@@ -130,10 +146,21 @@ The following settings are **uniform across every run**, so all models are compa
 | mlp_mixer | 421.7K | **0.9654 +/- 0.011** | 3.0 ms | 20.5 MB | 369,472 uJ |
 | deepconvlstm | 556.4K | 0.9394 +/- 0.018 | 3.0 ms | 40.2 MB | 262,527 uJ |
 
+**Hybrid study at ~20K params (shared CNN front):**
+
+| Model | Params | W-F1 (mean +/- std) | Latency | GPU Mem | Energy/infer |
+|---|---|---|---|---|---|
+| conv_mlp | 18.7K | 0.9356 +/- 0.026 | 2.1 ms | 17.4 MB | 133,944 uJ |
+| conv_bigru | 19.7K | 0.9340 +/- 0.027 | 2.8 ms | 32.6 MB | 192,574 uJ |
+| conv_bilstm | 19.6K | 0.9377 +/- 0.029 | **1.6 ms** | 32.6 MB | **128,536 uJ** |
+| conv_bilstm_attn | 19.7K | 0.9407 +/- 0.025 | 2.0 ms | 32.6 MB | 185,938 uJ |
+| **conv_transformer** | 21.0K | **0.9472 +/- 0.020** | 3.0 ms | 17.5 MB | 220,841 uJ |
+
 ---
 
 ## Changelog
 
+- **2026-04-14** — Added hybrid architectural study at ~20K params: `conv_mlp`, `conv_bigru`, `conv_bilstm`, `conv_bilstm_attn`, `conv_transformer`. Shared CNN front; only temporal backend differs. conv_transformer wins accuracy (0.947), conv_bilstm wins efficiency (1.6ms, 128K uJ).
 - **2026-04-14** — Added `microbi_convlstm` (10.5K params, W-F1 0.941, fastest inference at 1.7ms and lowest energy at 127K uJ).
 - **2026-04-14** — Added `xtinyhar` (inertial transformer student, 285.8K params, W-F1 0.954, fastest inference at 2.4ms). KD teacher path skipped (no skeleton modality in UCI HAR).
 - **2026-04-14** — Added `tinierhar` (ultra-lightweight HAR, 9.6K params, W-F1 0.959 — best accuracy-per-param ratio).

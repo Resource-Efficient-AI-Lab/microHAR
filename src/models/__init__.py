@@ -10,3 +10,4 @@ from . import mobilenet  # noqa: F401
 from . import tinierhar  # noqa: F401
 from . import xtinyhar  # noqa: F401
 from . import microbi_convlstm  # noqa: F401
+from . import hybrids  # noqa: F401
