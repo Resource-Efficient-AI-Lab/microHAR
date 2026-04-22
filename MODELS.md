@@ -256,6 +256,46 @@ Goal: explore stage-ordering effects on a fast 1D-conv backbone.
 
 ---
 
+## Mobile Deployment (CPU via ONNX Runtime)
+
+We added an exporter (`package.py` + `src/engine/exporter.py`) that converts trained PyTorch models to ONNX, applies INT8 dynamic quantization, and benchmarks single-inference latency on CPU (single-threaded, mobile-realistic).
+
+```bash
+python package.py --model tinier_tf --dataset uci_har
+```
+
+### CPU vs GPU latency (tiny models)
+
+CPU is **dramatically faster** than GPU for these models because GPU kernel launch overhead dominates compute time at this scale. CPU has no such floor — single inference is essentially "run a few small matmuls back to back".
+
+| Model | GPU (CUDA) | **CPU (ONNX)** | Speedup | FP32 size | INT8 size |
+|---|---|---|---|---|---|
+| `microbi_convlstm` | 1.75 ms | **0.047 ms** | **37x** | 45 KB | 46 KB |
+| `crcr` | 1.60 ms | 0.071 ms | 23x | 90 KB | 94 KB |
+| `tinierhar` | 3.05 ms | 0.073 ms | 42x | 48 KB | 53 KB |
+| `tinier_crcr` | 3.09 ms | 0.073 ms | 42x | 79 KB | 84 KB |
+| `crrc` | 2.47 ms | 0.078 ms | 32x | 90 KB | 94 KB |
+| `tiny_tf_res` | 3.23 ms | 0.091 ms | 36x | 56 KB | 55 KB |
+| `tinier_tf` | 3.22 ms | 0.093 ms | 35x | 63 KB | 60 KB |
+| `mlp_mixer` | 3.04 ms | 0.298 ms | 10x | 1688 KB | **550 KB** (3x smaller!) |
+
+### Key mobile findings
+
+1. **CPU is the right target for tiny HAR models.** All our tiny models hit <0.1 ms on a single CPU thread.
+2. **`microbi_convlstm` is the absolute speed champion at 0.047 ms** — basically the cost of a few cuDNN calls without the launch overhead.
+3. **INT8 quantization is selective**:
+   - Doesn't help DSConv-heavy models (TinierHAR family) — we exclude grouped Conv since ONNX Runtime lacks a quantized depthwise conv kernel
+   - Helps massively for Linear-heavy models (MLP-Mixer: **3x smaller**)
+4. **All tiny models fit in <100 KB** as FP32 ONNX — trivially mobile-deployable.
+
+### How the rankings flip on CPU
+
+On GPU, our crcr/microbi/tinier_tf models all sat at ~131-319K uJ energy, with 1.6-3.2 ms latency. On CPU they collapse into a much tighter band — and the Transformer-based tinier_tf is now competitive with the LSTM-based crcr (0.093 vs 0.071 ms). The "sequential scan = bad" pattern from GPU disappears because CPU is sequential anyway.
+
+**This means SSMs (LRU, Mamba) which we dismissed on GPU might be much more competitive on mobile** — worth a follow-up benchmark.
+
+---
+
 ## Final Pareto Frontier on UCI HAR
 
 | Goal | Champion | Params | W-F1 | Energy |

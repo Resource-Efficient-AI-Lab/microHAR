@@ -8,3 +8,5 @@ pyyaml
 einops
 psutil
 nvidia-ml-py
+onnx
+onnxruntime
