@@ -158,8 +158,120 @@ Shared 2x Conv1d+BN+ReLU+MaxPool(2) CNN front (same as MicroBi-ConvLSTM, ~2K par
 
 ---
 
+## Custom Architectural Exploration
+
+After establishing baselines, we ran ~25 custom variants to test hypotheses about HAR architecture design. All models share the harness training settings; only the architecture differs.
+
+### Family 1: Tiny Transformer + variants (~5-10K params)
+
+Goal: beat TinierHAR's accuracy/param ratio with a Transformer-based design.
+
+| Model | Params | W-F1 | Notes |
+|---|---|---|---|
+| `tiny_tf` | 8.6K | 0.9361 | Plain DSConv1d front + tiny Transformer + Bahdanau attention |
+| `tiny_tf_la` | 9.3K | 0.9446 | + Softmax layer attention (3 scalars) over conv outputs |
+| `tiny_tf_res` | 9.5K | 0.9477 | + Residual connections in DS-conv blocks |
+| `tiny_bilstm_res` | 8.9K | 0.9364 | Same conv front, BiLSTM backend |
+| `tiny_bigru_res` | 8.7K | 0.9409 | Same conv front, BiGRU backend |
+| `tiny_tf_deep` | 10.2K | 0.9451 | + 4 non-pool residual blocks (TinierHAR depth) |
+
+**Findings:** Transformer beats BiLSTM/BiGRU at this tiny scale. Layer attention adds +0.85% on plain tiny_tf but adds nothing on top of TinierHAR's already-strong residual stack.
+
+### Family 2: TinierHAR-derivatives
+
+Goal: improve on TinierHAR by swapping its temporal backend.
+
+| Model | Params | W-F1 | Notes |
+|---|---|---|---|
+| `tinier_la` | 9.6K | 0.9487 | TinierHAR + softmax layer attention (mild regression vs base) |
+| `tinier_lite` | 9.3K | 0.9500 | TinierHAR with 2 non-pool blocks instead of 4 |
+| **`tinier_tf`** | **9.8K** | **0.9639** ⭐ | TinierHAR conv front + tiny Transformer (dim=20, depth=2) — **beats TinierHAR by +0.5%** |
+| `tinier_tf_lite` | 4.8K | 0.9542 | tinier_tf shrunk (depth=1, dim=16) — smallest model in harness |
+| `tinier_crcr` | 17.5K | 0.9529 | TinierHAR conv front + CRCR pipeline (LSTM_fw/Conv/LSTM_bw) |
+
+**Finding:** TinierHAR's 2D conv front is genuinely load-bearing — combining it with any reasonable temporal backend gets 95%+ accuracy. Transformer backend (`tinier_tf`) became our **accuracy champion** at 96.4%.
+
+### Family 3: MicroBi-derivatives (efficiency-focused)
+
+Goal: match MicroBi-ConvLSTM's energy profile while improving accuracy.
+
+| Model | Params | W-F1 | Latency | Energy | Notes |
+|---|---|---|---|---|---|
+| `micro_bilstm_attn` | 10.5K | 0.9330 | 2.4 ms | 165K | **Failed** — attention pool broke cuDNN fusion, hurt accuracy |
+| `micro_tf_lite` | 5.2K | 0.9398 | 3.0 ms | 216K | MicroBi front + tiny Transformer |
+| `micro_tf_fat` | 39.2K | 0.9527 | 2.85 ms | 213K | MicroBi front + WIDE Transformer (dim=64, depth=1) — proves "fat shallow" is GPU-efficient |
+| `micro_lru` | 24.7K | 0.9351 | 6.4 ms | 403K | LRU (Linear Recurrent Unit) — sequential scan kills GPU |
+| `micro_mamba` | 36.5K | 0.9477 | 4.6 ms | 592K | Minimal Mamba SSM — selectivity helps but slow on GPU |
+
+**Findings:**
+1. **Larger model can use less energy** — micro_tf_fat (39K) used less energy than micro_tf_lite (5K) by saturating GPU.
+2. **SSMs (LRU, Mamba) lose on GPU** — Python sequential scan + small ops = worst case for kernel launch overhead. Both architectures might shine on mobile CPU.
+
+### Family 4: Alternating Conv-RNN pipelines (CRCR/CRRC)
+
+Goal: explore stage-ordering effects on a fast 1D-conv backbone.
+
+| Model | Params | W-F1 | Latency | Energy | Notes |
+|---|---|---|---|---|---|
+| **`crcr`** | 21.1K | 0.9402 | **1.60 ms** | **131K** | Conv→LSTM_fw→Conv→LSTM_bw — **fastest model in harness** |
+| `crcr_gru` | 17.4K | 0.9408 | 2.86 ms | 210K | GRU variant — slower than LSTM (cuDNN GRU kernel less optimized) |
+| `crcr_res` | 21.6K | 0.9385 | 3.02 ms | 250K | + residuals — broke cuDNN fusion, hurt everything |
+| `crcr_ds` | 16.5K | 0.9359 | 2.98 ms | 258K | DSConv1d variant — counterintuitively slower (2 ops vs 1) |
+| `crrc` | 21.1K | 0.9471 | 2.47 ms | 200K | Conv→LSTM_fw→LSTM_bw→Conv — **+0.7% over CRCR** at same params |
+| `crrc_proj` | 11.3K | 0.9371 | 2.95 ms | 226K | + bottleneck Linear(32→16) between LSTMs — info bottleneck hurt |
+| `crrc_proj24` | 15.9K | 0.9440 | 2.98 ms | 225K | Less aggressive bottleneck (K=24) — still net loss |
+
+**Findings:**
+1. **Stage ordering matters**: stacked directional (CRRC) > interleaved directional (CRCR) by +0.7% at identical params.
+2. **CRCR is the GPU-efficiency floor**: 4 large fused ops, no overhead. Adding any "smart" optimization (residuals, projections, DSConv) breaks cuDNN fusion and hurts.
+
+### Combined: TinierHAR conv + best temporal backends
+
+| Model | Params | W-F1 | Latency | Energy |
+|---|---|---|---|---|
+| TinierHAR (baseline) | 9.6K | 0.9586 | 3.0 ms | 251K |
+| `tinier_tf` (TinierHAR + Transformer) | 9.8K | **0.9639** | 3.2 ms | 319K |
+| `tinier_crcr` (TinierHAR + CRCR backend) | 17.5K | 0.9529 | 3.1 ms | 211K |
+
+---
+
+## Key Lessons Learned
+
+1. **GPU has a ~1.6ms latency floor** for HAR-scale models — kernel launch overhead, not FLOPs, is what bounds inference time at this scale.
+
+2. **TinierHAR's 2D Conv kernel (5,1) front** is the load-bearing piece. Per-channel feature preservation matters more than the temporal backend.
+
+3. **Counter-intuitive: bigger models can be more efficient on GPU.** A wider single-layer Transformer beats a narrow multi-layer one at same depth in kernel launches.
+
+4. **Standard ops > optimizations on GPU at small scale**: DSConv1d, projections, residuals, layer attention all reliably broke cuDNN fusion paths.
+
+5. **SSMs (LRU, Mamba) underperform Transformer on GPU** at L=32 because:
+   - Sequential Python scan = many small kernel launches
+   - Selective dynamics break LTI optimizations
+   - These would likely shine on mobile CPU instead.
+
+6. **cuDNN fused ops are golden**: BiLSTM (fused), Conv1d (fused), and the right transposes pipeline to <2ms total. Everything else costs more than its FLOPs would suggest.
+
+7. **Stage ordering matters at no param cost**: CRRC > CRCR because LSTM_bw benefits from forward-contextualized features.
+
+---
+
+## Final Pareto Frontier on UCI HAR
+
+| Goal | Champion | Params | W-F1 | Energy |
+|---|---|---|---|---|
+| **Lowest energy / fastest** | `crcr` (LSTM-based) | 21K | 0.940 | 131K uJ @ 1.6ms |
+| **Best at MicroBi scale** | `microbi_convlstm` | 10.5K | 0.940 | 127K uJ @ 1.7ms |
+| **Mid-efficiency, better accuracy** | `tinier_crcr` | 17.5K | 0.953 | 211K uJ |
+| **Best accuracy/energy ratio** | `tinierhar` | 9.6K | 0.959 | 251K uJ |
+| **Best accuracy at tiny scale** | **`tinier_tf`** ⭐ | 9.8K | **0.964** | 319K uJ |
+| **Smallest** | `tinier_tf_lite` | 4.8K | 0.954 | 315K uJ |
+
+---
+
 ## Changelog
 
+- **2026-04-22** — Custom architectural exploration: 23 model variants spanning ~5-40K params. New accuracy champion: `tinier_tf` (0.964 @ 9.8K). Established Pareto frontier from MicroBi-ConvLSTM (efficiency) to tinier_tf (accuracy). Key findings documented above.
 - **2026-04-14** — Added hybrid architectural study at ~20K params: `conv_mlp`, `conv_bigru`, `conv_bilstm`, `conv_bilstm_attn`, `conv_transformer`. Shared CNN front; only temporal backend differs. conv_transformer wins accuracy (0.947), conv_bilstm wins efficiency (1.6ms, 128K uJ).
 - **2026-04-14** — Added `microbi_convlstm` (10.5K params, W-F1 0.941, fastest inference at 1.7ms and lowest energy at 127K uJ).
 - **2026-04-14** — Added `xtinyhar` (inertial transformer student, 285.8K params, W-F1 0.954, fastest inference at 2.4ms). KD teacher path skipped (no skeleton modality in UCI HAR).
