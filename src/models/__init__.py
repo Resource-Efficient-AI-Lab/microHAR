@@ -33,3 +33,6 @@ from . import tinier_crcr  # noqa: F401
 from . import crrc  # noqa: F401
 from . import crrc_proj  # noqa: F401
 from . import crcr_ds  # noqa: F401
+from . import micro_v2  # noqa: F401
+from . import microbi_diff  # noqa: F401
+from . import microbi_chdrop  # noqa: F401
