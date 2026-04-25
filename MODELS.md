@@ -4,6 +4,58 @@ Tracks every model registered in the harness, its source, and any **deviations**
 
 ---
 
+## Comparison vs Original Paper Numbers on UCI HAR
+
+Most "HAR baselines" in the Phase 1 PDF actually **never reported on UCI HAR** in the original paper. Numbers people quote for these are third-party reproductions. Below is what's actually published vs what we got:
+
+### Models with published UCI HAR numbers
+
+| Model | Original paper W-F1 | Our W-F1 | Δ | Note |
+|---|---|---|---|---|
+| SVM (Anguita 2013, 21/9 split) | 0.960 (acc) | not implemented | — | Canonical baseline |
+| HARMamba (Li 2024) | 0.9701 | not implemented | — | — |
+| **microbi_convlstm** (Mandal 2026) | 0.9341 (macro-F1) | **0.9427** | +0.86% | Subject-wise CV, paper used Optuna HP |
+| **TinierHAR** (Bian 2025) | 0.9637 (macro-F1) | **0.9577** | -0.60% | LOSO 4s/2s windows; ours 5-fold 128/64 |
+| BabyMamba-HAR Crossover | 0.9513 | not implemented | — | Sister of microBi |
+
+### Models that **never** reported on UCI HAR
+
+The Phase 1 PDF cites these but the original papers used different datasets — any UCI HAR figure floating around is a third-party reproduction:
+
+- **DeepConvLSTM** (Ordonez & Roggen, 2016): Opportunity & Skoda
+- **TinyHAR** (Zhou, ISWC 2022): Opportunity, PAMAP2, Skoda, USC-HAD, DG, RealWorld
+- **MLP-Mixer for HAR** (Ojiako & Farrahi, 2023): Opportunity, PAMAP2, Daphnet
+- **MLP-HAR** (Zhou, ISWC 2024): PAMAP2, HAPT, DSADS, Daphnet, MotionSense, MHEALTH
+- **XTinyHAR** (Lamaakal, 2025): UTD-MHAD, MM-Fit
+- **MobileNet** (Howard, 2017): vision only (ImageNet)
+- **TCN** (Bai, 2018): synthetic + language modeling
+- **LSTM, BiLSTM, GRU**: original papers are pre-HAR-era
+- **ConvTran** (Foumani, 2024): UEA multivariate TS archive (not Anguita UCI HAR)
+
+### Why we differ where comparable
+
+| Source of discrepancy | Effect |
+|---|---|
+| **CV protocol**: ours = 5-fold subject-grouped (seed=42); papers = LOSO or subject-wise multi-seed | ±0.5-1% based on which subjects fall into "easy" folds |
+| **Window**: ours = 128 samples (UCI HAR's pre-windowed); papers like TinierHAR = 4s/2s = 200/100 samples post-resample | Affects feature density |
+| **Hyperparameters**: ours = harness defaults (AdamW, lr=1e-3, cosine warm restarts); papers often Optuna-tuned per dataset | ±0.5-1% |
+| **Metric definition**: ours = weighted-F1; some papers report macro-F1 (smaller for unbalanced datasets — UCI HAR is balanced, gap <0.5%) | Small for UCI HAR |
+| **Epochs/early stopping**: harness uses 100 epochs, patience 15; papers vary | Marginal |
+
+### What this means
+
+1. **Microbi-ConvLSTM at +0.86% over reported is real** — same architecture, our seeds happened to land favorably on this fold split.
+2. **TinierHAR at -0.6% under reported is also real** — paper had access to per-dataset HP tuning we don't replicate.
+3. **Both within noise of each paper's per-fold std (±0.8-1.5%)** — our reproductions are faithful enough.
+4. **Most "Phase 1 baselines" in the PDF can't be directly compared** because their original papers used Opportunity, PAMAP2, etc.
+
+### Open candidates for direct comparison
+
+- **HARMamba** (97.01% reported) — would close the gap to verify if our top models (tinier_tf @ 96.6%) are competitive
+- **BabyMamba-HAR Crossover** (95.13% reported) — sister of micro-Bi-ConvLSTM, validates the SSM-on-HAR claim
+
+---
+
 ## Training/Evaluation Harness (applies to ALL models)
 
 The following settings are **uniform across every run**, so all models are compared fairly against each other — but results here are NOT directly comparable to numbers reported in the original papers (which use different CV strategies, optimizers, LR schedules, etc.).

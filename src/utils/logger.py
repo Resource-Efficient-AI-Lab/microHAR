@@ -14,6 +14,7 @@ COLUMNS = [
     "macro_f1",
     "params_k",
     "size_kb",
+    "macs_k",
     "latency_ms",
     "latency_ms_std",
     "cpu_avg_pct",

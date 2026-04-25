@@ -167,13 +167,17 @@ def profile_model(
     model = model.to(device)
     model.eval()
 
-    # Param/size (constant)
+    # Param/size/MACs (constant — hardware-independent)
     info = summary(
         model, input_size=(batch_size, window_size, num_channels), verbose=0,
     )
     total_params = info.total_params
     params_k = total_params / 1000.0
     size_kb = (total_params * 4) / 1024.0
+    # MACs (Multiply-Accumulate ops). FLOPs ~= 2 * MACs.
+    # This is the hardware-independent proxy for energy on devices without
+    # cuDNN-style fusion (mobile CPU, mobile GPU, NPU, MCU).
+    macs = info.total_mult_adds
 
     dummy = torch.randn(batch_size, window_size, num_channels, device=device)
 
@@ -191,6 +195,7 @@ def profile_model(
     out = {
         "params_k": round(params_k, 1),
         "size_kb": round(size_kb, 1),
+        "macs_k": round(macs / 1000.0, 1),
     }
     for k in keys:
         vals = [t[k] for t in trial_results]
