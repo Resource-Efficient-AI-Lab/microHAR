@@ -36,3 +36,7 @@ from . import crcr_ds  # noqa: F401
 from . import micro_v2  # noqa: F401
 from . import microbi_diff  # noqa: F401
 from . import microbi_chdrop  # noqa: F401
+from . import microbi_paa  # noqa: F401
+from . import microbi_paa_pre  # noqa: F401
+from . import tinier_tf_paa  # noqa: F401
+from . import micro_tf_paa  # noqa: F401

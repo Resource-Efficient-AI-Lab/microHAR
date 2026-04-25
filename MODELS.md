@@ -296,21 +296,92 @@ On GPU, our crcr/microbi/tinier_tf models all sat at ~131-319K uJ energy, with 1
 
 ---
 
+## Phase 2: Improvements on Top of Best Architectures
+
+After consolidating, we explored "out-of-the-box" ideas to push past plateau.
+Some failed honestly; some genuinely lifted the floor.
+
+### Round 1: MicroBi-ConvLSTM augmentations (all failed)
+
+Tried to push MicroBi past 94.05% W-F1 without losing efficiency:
+
+| Model | Params | W-F1 | vs MicroBi | Notes |
+|---|---|---|---|---|
+| `micro_v2` | 10.7K | 0.9367 | -0.4% | Mean+last hybrid pooling |
+| `micro_v2b` | 10.7K | 0.9360 | -0.5% | + dilated Conv2 (got fastest model: 1.59ms, 119K uJ) |
+| `micro_v2c` | 11.0K | 0.9336 | -0.7% | mean+max+last triple pool |
+| `micro_v3` | 10.7K | 0.9386 | -0.2% | first+last + dilated conv2 |
+| `microbi_diff` | 11.9K | 0.9385 | -0.2% | 1st + 2nd derivative input channels |
+| `microbi_chdrop` | 10.5K | 0.9389 | -0.2% | sensor-level dropout during training |
+
+**Lesson:** BiLSTM's `last timestep` aggregation is already near-optimal. Conv1d w/ k=5 already learns derivative-like filters. UCI HAR's 9 channels are highly correlated (body_acc/body_gyro/total_acc), so channel dropout adds no new regularization. **MicroBi at 10.5K appears to be a true local optimum on UCI HAR.**
+
+### Round 2: PAA preprocessing (clear wins)
+
+Piecewise Aggregate Approximation: average over non-overlapping windows at the input. Cheap (one `avg_pool1d` op), reduces sequence length before everything else.
+
+| Model | Params | W-F1 | Latency | Energy | Notes |
+|---|---|---|---|---|---|
+| `microbi_paa` | 10.5K | 0.9361 | 1.57 ms | **110K uJ** | PAA(4) replaces both MaxPools |
+| **`microbi_paa_pre`** | 10.5K | **0.9383** | 1.58 ms | 112K uJ | PAA(2) + keep MaxPools — best efficiency tradeoff |
+| **`tinier_tf_paa`** | 9.5K | **0.9611** | 3.07 ms | **227K uJ** | PAA(2) + tinier_tf — Pareto champion |
+| `micro_tf_paa` | 9.8K | 0.9460 | 3.03 ms | 285K uJ | PAA + 1D conv front (vs 2D in tinier_tf_paa) |
+
+**Lessons:**
+- PAA averaging vs MaxPool: averaging loses sharp peaks (-0.4%) but smoother, more energy-efficient
+- Combining PAA + MaxPool (`microbi_paa_pre`) keeps both pooling philosophies, recovers most accuracy
+- **PAA + Transformer is a clean win**: quadratic attention savings → 29% energy reduction at 0.28% accuracy cost (`tinier_tf_paa` vs `tinier_tf`)
+- 1D vs 2D conv front (with PAA + Transformer): **2D wins by +1.5% accuracy AND -20% energy**. The per-channel preservation matters even more than we thought; 1D needs wider intermediate features which dominate transformer compute.
+
+### Round 3: Knowledge distillation (clear win)
+
+Distill MLP-Mixer (the 421K param accuracy champion at 96.5%) into our tiny models.
+
+| Student | Plain | + KD from MLP-Mixer | Δ |
+|---|---|---|---|
+| `microbi_paa_pre` | 0.9383 | **0.9438** | **+0.55%** |
+
+Per-fold improvements were strongest on harder folds (fold 2: +2.18%) and tied/slight regression on easy folds. **Variance dropped from 0.024 to 0.020** — KD also acts as a regularizer.
+
+**This is the only technique that lifted accuracy at fixed params and arch — proves the dark knowledge in MLP-Mixer's soft labels carries info that hard labels alone don't.**
+
+### Round 3 Summary: What works vs what doesn't
+
+| Approach | Result |
+|---|---|
+| **PAA + Transformer** | ✅ +29% energy savings, -0.28% accuracy |
+| **Knowledge distillation** | ✅ +0.55% accuracy, free at inference |
+| 2D conv front | ✅ Critical — beats 1D consistently when paired with Transformer |
+| Hybrid pooling (mean+last, etc.) | ❌ BiLSTM's `last` already near-optimal |
+| Differential input channels | ❌ Conv learns it anyway |
+| Channel dropout | ❌ UCI HAR sensors too correlated |
+| Linear projection between RNNs | ❌ Info bottleneck + cuDNN fusion break |
+| Residuals on top of CRCR | ❌ cuDNN fusion break |
+
+---
+
 ## Final Pareto Frontier on UCI HAR
 
 | Goal | Champion | Params | W-F1 | Energy |
 |---|---|---|---|---|
+| **Lowest energy** | `microbi_paa` | 10.5K | 0.936 | **110K uJ** |
+| **Best efficiency tradeoff** | `microbi_paa_pre` | 10.5K | 0.938 | 112K uJ |
 | **Lowest energy / fastest** | `crcr` (LSTM-based) | 21K | 0.940 | 131K uJ @ 1.6ms |
-| **Best at MicroBi scale** | `microbi_convlstm` | 10.5K | 0.940 | 127K uJ @ 1.7ms |
+| **Best at MicroBi scale** | `microbi_convlstm` | 10.5K | 0.940 | 127K uJ |
+| **KD-boosted ultra-tiny** | `kd_microbi_paa_pre` | 10.5K | 0.944 | 112K uJ (free at infer) |
 | **Mid-efficiency, better accuracy** | `tinier_crcr` | 17.5K | 0.953 | 211K uJ |
 | **Best accuracy/energy ratio** | `tinierhar` | 9.6K | 0.959 | 251K uJ |
-| **Best accuracy at tiny scale** | **`tinier_tf`** ⭐ | 9.8K | **0.964** | 319K uJ |
+| **Best accuracy/energy SWEET SPOT** ⭐ | **`tinier_tf_paa`** | 9.5K | **0.961** | **227K uJ** |
+| **Best accuracy at tiny scale** | `tinier_tf` | 9.8K | **0.964** | 319K uJ |
 | **Smallest** | `tinier_tf_lite` | 4.8K | 0.954 | 315K uJ |
 
 ---
 
 ## Changelog
 
+- **2026-04-25** — PAA + Transformer (`tinier_tf_paa`) is new sweet spot: 9.5K, 0.961 W-F1, 227K uJ — beats TinierHAR on every axis. 1D conv variant (`micro_tf_paa`) confirmed 2D conv front is critical (-1.5%, +20% energy). Added KD pipeline (`run_kd.py` + `src/engine/distill.py`); MLP-Mixer→microbi_paa_pre distillation gave +0.55% W-F1 with no inference change.
+- **2026-04-24** — PAA preprocessing experiments: `microbi_paa` (PAA replaces MaxPool, lowest energy at 110K uJ), `microbi_paa_pre` (PAA + MaxPool, best efficiency tradeoff). PAA averaging differs from MaxPool semantics — combining both works best.
+- **2026-04-23** — MicroBi-ConvLSTM augmentation attempts (all failed): `micro_v2/v2b/v2c/v3` (hybrid pooling), `microbi_diff` (derivative input channels), `microbi_chdrop` (sensor dropout). Confirmed MicroBi at 10.5K is a true local optimum on UCI HAR.
 - **2026-04-22** — Custom architectural exploration: 23 model variants spanning ~5-40K params. New accuracy champion: `tinier_tf` (0.964 @ 9.8K). Established Pareto frontier from MicroBi-ConvLSTM (efficiency) to tinier_tf (accuracy). Key findings documented above.
 - **2026-04-14** — Added hybrid architectural study at ~20K params: `conv_mlp`, `conv_bigru`, `conv_bilstm`, `conv_bilstm_attn`, `conv_transformer`. Shared CNN front; only temporal backend differs. conv_transformer wins accuracy (0.947), conv_bilstm wins efficiency (1.6ms, 128K uJ).
 - **2026-04-14** — Added `microbi_convlstm` (10.5K params, W-F1 0.941, fastest inference at 1.7ms and lowest energy at 127K uJ).
