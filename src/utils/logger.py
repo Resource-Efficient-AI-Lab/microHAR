@@ -15,12 +15,15 @@ COLUMNS = [
     "params_k",
     "size_kb",
     "latency_ms",
+    "latency_ms_std",
     "cpu_avg_pct",
     "ram_peak_mb",
     "gpu_util_pct",
     "gpu_mem_mb",
     "gpu_power_w",
+    "gpu_power_w_std",
     "energy_uj",
+    "energy_uj_std",
 ]
 
 
