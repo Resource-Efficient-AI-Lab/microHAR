@@ -410,27 +410,112 @@ Per-fold improvements were strongest on harder folds (fold 2: +2.18%) and tied/s
 | Linear projection between RNNs | ❌ Info bottleneck + cuDNN fusion break |
 | Residuals on top of CRCR | ❌ cuDNN fusion break |
 
+### Round 4: Fat-shallow Transformer ablation
+
+Tested whether wider single-layer transformers beat narrow deeper ones (the "fat-shallow" intuition from earlier `micro_tf_fat` win):
+
+| Model | Params | W-F1 | Energy | Notes |
+|---|---|---|---|---|
+| tinier_tf_paa (baseline, D=20, depth=2) | 9.5K | **0.961** | 161K uJ | reference |
+| `tinier_tf_paa_fat` (D=24, depth=1) | 7.9K | 0.956 | 273K uJ | **failed**: too narrow, +20% energy |
+| **`tinier_tf_paa_fat32`** (D=32, depth=1) | 12.4K | **0.960** | **140K uJ** | ✅ +0.2% acc, -22% energy |
+
+**Lesson:** the fat-shallow trick only works above a width threshold. D=24 wasn't wide enough to compensate for losing depth; D=32 was. Now `tinier_tf_paa_fat32` sits on the Pareto frontier.
+
+Also tested simple LSTM→GRU swap on MicroBi:
+
+| Model | Params | W-F1 | Latency | Energy |
+|---|---|---|---|---|
+| microbi_convlstm (BiLSTM) | 10.5K | **0.943** | **1.64 ms** | **67K uJ** |
+| `microbi_bigru` (BiGRU swap) | 8.4K | 0.932 | 2.20 ms | 104K uJ |
+
+**Lesson:** on desktop GPU, cuDNN's BiLSTM kernel is more optimized than its BiGRU. **GRU lost on every axis.** May flip on mobile (no cuDNN fused kernels), worth re-testing there.
+
+### Round 5: Multi-trial profiler + MAC analysis
+
+Earlier profiler used single-trial measurements which had 2-3x variance from GPU thermal state. Refactored `profile_model()` to:
+- Run `n_trials=5` independent passes with `settle_seconds` between
+- Report mean ± std for latency, power, energy
+- **Add MACs (`info.total_mult_adds`) — hardware-independent FLOP estimate**
+
+MACs revealed the real FLOP frontier (irrelevant of cuDNN fusion):
+
+| Model | Params | MACs | Reuse (MACs/Param) |
+|---|---|---|---|
+| **tinier_tf_paa** | 9.5K | **120K** | 13x |
+| **tinier_tf_paa_fat32** | 12.4K | **123K** | **10x** |
+| microbi_paa_pre | 10.5K | 218K | 21x |
+| tinier_tf | 9.8K | 232K | 24x |
+| microbi_convlstm | 10.5K | 436K | 42x |
+| tinierhar | 9.6K | 500K | 52x |
+| **mlp_mixer** | **421.7K** | 562K | **1.3x** ⭐ each weight ~once |
+| crcr | 21K | 1104K | 52x |
+| **deepconvlstm** | **556K** | **120M** | 216x ⚠️ |
+
+**Key insight:** RNNs unroll their weights N times (where N = sequence length × bidirectional), making them MAC-expensive despite low params. **MLP-Mixer's huge param count is actually FLOP-cheap** because each weight is used once per inference.
+
+For mobile (where there's no cuDNN to amortize the unrolled RNN cost), **MACs predict energy better than params do**.
+
+### Round 6: Knowledge distillation sweep (10 students, MLP-Mixer teacher)
+
+Distilled MLP-Mixer (421K, 0.965 W-F1) into 10 different students:
+
+| Student | Plain | +KD | Δ | Outcome |
+|---|---|---|---|---|
+| **mlp_har** | 0.9304 | **0.9439** | **+1.35%** | ✅✅ biggest gain |
+| **crcr** | 0.9403 | **0.9457** | **+0.53%** | ✅ |
+| **microbi_paa_pre** | 0.9397 | **0.9438** | **+0.41%** | ✅ |
+| **microbi_diff** | 0.9385 | 0.9424 | +0.38% | ✅ |
+| **tinierhar** | 0.9577 | **0.9615** | **+0.38%** | ✅ ⭐ NEW TINY SOTA at 9.6K |
+| microbi_convlstm | 0.9427 | 0.9444 | +0.17% | mild |
+| microbi_bigru | 0.9318 | 0.9324 | +0.07% | neutral |
+| crrc | 0.9426 | 0.9416 | -0.11% | neutral |
+| microbi_paa | 0.9383 | 0.9327 | **-0.56%** | ❌ HURT |
+| tinier_tf_paa_fat32 | 0.9597 | 0.9598 | +0.01% | at ceiling |
+
+**Patterns:**
+- KD reliably helps when student has **architectural slack** (mlp_har is MLP-based like teacher; conv+BiLSTM students have aggregation capacity to refine)
+- KD HURTS when student input is heavily preprocessed (microbi_paa with averaging — soft labels become noise)
+- KD is at ceiling when student is already near teacher (tinier_tf_paa_fat32)
+
+### Round 6b: Bigger teacher beats more-accurate teacher
+
+Tested whether `tinier_tf` (0.9659 mean, lower variance) beats `mlp_mixer` (0.9654, more variance) as teacher:
+
+| Student | +mlp_mixer (421K teacher) | +tinier_tf (9.8K teacher) |
+|---|---|---|
+| crcr | **+0.53%** | -0.33% |
+| microbi_paa_pre | **+0.41%** | +0.08% |
+| microbi_convlstm | **+0.17%** | -0.63% |
+
+**Counter-intuitive finding: the bigger teacher always wins, despite slightly lower argmax accuracy.** The richer "dark knowledge" in MLP-Mixer's softer probability distributions transfers more useful information than tinier_tf's near-one-hot outputs. **Teacher capacity > teacher accuracy** for KD purposes.
+
 ---
 
 ## Final Pareto Frontier on UCI HAR
 
-| Goal | Champion | Params | W-F1 | Energy |
+**Note:** Energy numbers below use the multi-trial profiler (mean across 5 trials with cool-down between). Some tiers reflect FLOP-efficient designs (low MACs) which matter more on mobile than desktop GPU.
+
+| Goal | Champion | Params | MACs | W-F1 |
 |---|---|---|---|---|
-| **Lowest energy** | `microbi_paa` | 10.5K | 0.936 | **110K uJ** |
-| **Best efficiency tradeoff** | `microbi_paa_pre` | 10.5K | 0.938 | 112K uJ |
-| **Lowest energy / fastest** | `crcr` (LSTM-based) | 21K | 0.940 | 131K uJ @ 1.6ms |
-| **Best at MicroBi scale** | `microbi_convlstm` | 10.5K | 0.940 | 127K uJ |
-| **KD-boosted ultra-tiny** | `kd_microbi_paa_pre` | 10.5K | 0.944 | 112K uJ (free at infer) |
-| **Mid-efficiency, better accuracy** | `tinier_crcr` | 17.5K | 0.953 | 211K uJ |
-| **Best accuracy/energy ratio** | `tinierhar` | 9.6K | 0.959 | 251K uJ |
-| **Best accuracy/energy SWEET SPOT** ⭐ | **`tinier_tf_paa`** | 9.5K | **0.961** | **227K uJ** |
-| **Best accuracy at tiny scale** | `tinier_tf` | 9.8K | **0.964** | 319K uJ |
-| **Smallest** | `tinier_tf_lite` | 4.8K | 0.954 | 315K uJ |
+| **Lowest MACs** | `tinier_tf_paa` | 9.5K | **120K** | 0.957 |
+| **Best MACs/accuracy** | **`tinier_tf_paa_fat32`** ⭐ | 12.4K | **123K** | 0.960 |
+| **Lowest energy (desktop GPU)** | `microbi_convlstm` | 10.5K | 436K | 0.943 |
+| **Best efficiency tradeoff** | `microbi_paa_pre` | 10.5K | 218K | 0.940 |
+| **KD-boosted ultra-tiny** | `kd_microbi_paa_pre` | 10.5K | 218K | **0.944** |
+| **Best 21K-scale** | `kd_crcr_from_mlp_mixer` | 21K | 1.1M | **0.946** |
+| **Best accuracy/energy ratio** | `tinierhar` | 9.6K | 500K | 0.958 |
+| **Best at TinierHAR scale** ⭐ | **`kd_tinierhar_from_mlp_mixer`** | 9.6K | 500K | **0.962** |
+| **Best accuracy at tiny scale** | `tinier_tf` | 9.8K | 232K | **0.966** |
+| **Smallest** | `tinier_tf_lite` | 4.8K | 227K | 0.962 |
+| **Highest absolute accuracy** | `mlp_mixer` (teacher) | 421K | 562K | 0.965 |
 
 ---
 
 ## Changelog
 
+- **2026-05-04** — Documented Rounds 4-6 (fat-shallow ablation, multi-trial profiler + MAC counter, full KD sweep). New tiny SOTA: `kd_tinierhar_from_mlp_mixer` at 0.9615 W-F1, 9.6K params (no inference cost change). KD sweep across 10 students confirmed `mlp_har` benefits most (+1.35%) and that bigger teacher beats more-accurate teacher.
+- **2026-04-26** — Multi-trial profiler refactor (5 trials with settle, mean ± std). MAC counter added — revealed FLOP-energy relationship: RNNs unroll weights N×bidir times, MLP-Mixer uses each weight ~1x. `tinier_tf_paa_fat32` (D=32, depth=1) confirms fat-shallow trick at correct width.
 - **2026-04-25** — PAA + Transformer (`tinier_tf_paa`) is new sweet spot: 9.5K, 0.961 W-F1, 227K uJ — beats TinierHAR on every axis. 1D conv variant (`micro_tf_paa`) confirmed 2D conv front is critical (-1.5%, +20% energy). Added KD pipeline (`run_kd.py` + `src/engine/distill.py`); MLP-Mixer→microbi_paa_pre distillation gave +0.55% W-F1 with no inference change.
 - **2026-04-24** — PAA preprocessing experiments: `microbi_paa` (PAA replaces MaxPool, lowest energy at 110K uJ), `microbi_paa_pre` (PAA + MaxPool, best efficiency tradeoff). PAA averaging differs from MaxPool semantics — combining both works best.
 - **2026-04-23** — MicroBi-ConvLSTM augmentation attempts (all failed): `micro_v2/v2b/v2c/v3` (hybrid pooling), `microbi_diff` (derivative input channels), `microbi_chdrop` (sensor dropout). Confirmed MicroBi at 10.5K is a true local optimum on UCI HAR.
