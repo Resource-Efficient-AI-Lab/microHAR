@@ -42,4 +42,7 @@ from . import tinier_tf_paa  # noqa: F401
 from . import micro_tf_paa  # noqa: F401
 from . import tinier_tf_paa_fat  # noqa: F401
 from . import microbi_bigru  # noqa: F401
+from . import harmamba  # noqa: F401
+from . import learned_paa  # noqa: F401
+from . import hpaa  # noqa: F401
 from . import tinier_tf_paa_qqv  # noqa: F401

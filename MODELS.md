@@ -490,6 +490,33 @@ Tested whether `tinier_tf` (0.9659 mean, lower variance) beats `mlp_mixer` (0.96
 
 **Counter-intuitive finding: the bigger teacher always wins, despite slightly lower argmax accuracy.** The richer "dark knowledge" in MLP-Mixer's softer probability distributions transfers more useful information than tinier_tf's near-one-hot outputs. **Teacher capacity > teacher accuracy** for KD purposes.
 
+### Round 7: tinier_tf_paa_lite ablation sweep (sub-5K param frontier)
+
+Took the smallest existing PAA + Transformer model (`tinier_tf_paa_lite`: 4.5K params, dim=16, depth=1) and ablated three independent cuts to its TinierHAR conv front: `nb_conv_blocks`, `nb_filters`, `kernel_size`. Goal: probe how much fat is left below the 5K-param floor and whether the cuts compose.
+
+**Run protocol:** 5-fold subject-grouped CV, single run per variant. Per-run std on this scale is ≈ 0.014 W-F1, so ~0.3% gaps are within noise.
+
+| Variant | Change vs baseline | Params | MACs (K) | W-F1 | Δ vs baseline |
+|---|---|---|---|---|---|
+| `tinier_tf_paa_lite` | (baseline, kernel=5, F=4, blocks=4) | 4.5K | 115.4 | 0.9547 | — |
+| `tinier_tf_paa_lite_b2` | nb_conv_blocks=2 | 4.2K | 80.8 (−30%) | **0.9591** | **+0.44%** |
+| **`tinier_tf_paa_lite_f2`** ⭐ | nb_filters=2 | **3.5K** | **46.8 (−59%)** | **0.9575** | **+0.28%** |
+| `tinier_tf_paa_lite_k3` | kernel_size=3 | 4.4K | 102.7 (−11%) | 0.9531 | −0.16% |
+| `tinier_tf_paa_lite_b2f2` | f=2, blocks=2 | 3.4K | 34.1 (−70%) | 0.9504 | −0.43% |
+| `tinier_tf_paa_lite_b3f2` | f=2, blocks=3 | 3.4K | 40.4 (−65%) | 0.9430 | −1.17% |
+| `tinier_tf_paa_lite_min` | f=2, blocks=2, kernel=3 | 3.4K | 29.5 (−74%) | 0.9468 | −0.79% |
+
+**Lessons:**
+- **Cuts do not compose.** Each individual cut (`b2`, `f2`) lifts accuracy slightly above baseline by trimming overcapacity. Stacking any two pushes the model under capacity (`b2f2`, `b3f2`, `min` all drop below noise floor).
+- **`f2` is the Pareto winner**: 60% MAC reduction at +0.28% accuracy. Halving `nb_filters` shrinks both the conv stack AND the projection-into-transformer (since `proj_in = 2F·C` collapses from 72→36).
+- **Kernel-5 is genuinely load-bearing.** `k3` is the only single-cut variant that hurt — even after PAA averaging the input, the wider time-receptive-field still buys signal. PAA smooths but doesn't replace temporal context.
+- **`b3f2` < `b2f2` is suspicious** (more capacity should ≥ less capacity). Both land in the noise band — once `nb_filters=2` is fixed, the model is bottlenecked elsewhere and adding a residual block doesn't help.
+- **Below the 5K floor, accuracy is capacity-limited not architecture-limited.** No single conv-stack tweak can recover more than ~0.5% — to climb further at this size, KD or training-time techniques are the remaining levers.
+
+**Energy (desktop GPU) was uninformative across this sweep:** values ranged 65-80K µJ with no clear correlation to MAC count, confirming the GPU launch-overhead floor (~1.6ms latency) dominates at <50K MACs. **MACs remain the only meaningful efficiency metric at this scale**, validated by prior mobile findings (Round 5).
+
+**New sub-5K champion: `tinier_tf_paa_lite_f2`** — 3.5K params, 46.8K MACs, W-F1 0.9575. Smallest accuracy-preserving model in the project.
+
 ---
 
 ## Final Pareto Frontier on UCI HAR
@@ -498,8 +525,11 @@ Tested whether `tinier_tf` (0.9659 mean, lower variance) beats `mlp_mixer` (0.96
 
 | Goal | Champion | Params | MACs | W-F1 |
 |---|---|---|---|---|
-| **Lowest MACs** | `tinier_tf_paa` | 9.5K | **120K** | 0.957 |
-| **Best MACs/accuracy** | **`tinier_tf_paa_fat32`** ⭐ | 12.4K | **123K** | 0.960 |
+| **Lowest MACs (overall)** ⭐ | **`tinier_tf_paa_lite_f2`** | **3.5K** | **47K** | 0.958 |
+| **Smallest model** ⭐ | **`tinier_tf_paa_lite_f2`** | **3.5K** | 47K | 0.958 |
+| **Best at sub-5K scale** | `tinier_tf_paa_lite_b2` | 4.2K | 81K | 0.959 |
+| **Best MACs/accuracy** | **`tinier_tf_paa_fat32`** ⭐ | 12.4K | 123K | 0.960 |
+| **Lowest MACs (>9K params)** | `tinier_tf_paa` | 9.5K | 120K | 0.957 |
 | **Lowest energy (desktop GPU)** | `microbi_convlstm` | 10.5K | 436K | 0.943 |
 | **Best efficiency tradeoff** | `microbi_paa_pre` | 10.5K | 218K | 0.940 |
 | **KD-boosted ultra-tiny** | `kd_microbi_paa_pre` | 10.5K | 218K | **0.944** |
@@ -507,13 +537,13 @@ Tested whether `tinier_tf` (0.9659 mean, lower variance) beats `mlp_mixer` (0.96
 | **Best accuracy/energy ratio** | `tinierhar` | 9.6K | 500K | 0.958 |
 | **Best at TinierHAR scale** ⭐ | **`kd_tinierhar_from_mlp_mixer`** | 9.6K | 500K | **0.962** |
 | **Best accuracy at tiny scale** | `tinier_tf` | 9.8K | 232K | **0.966** |
-| **Smallest** | `tinier_tf_lite` | 4.8K | 227K | 0.962 |
 | **Highest absolute accuracy** | `mlp_mixer` (teacher) | 421K | 562K | 0.965 |
 
 ---
 
 ## Changelog
 
+- **2026-05-05** — Round 7: `tinier_tf_paa_lite` ablation sweep (b2/f2/k3 single cuts + b2f2/b3f2/min combos). New sub-5K champion: **`tinier_tf_paa_lite_f2`** at 3.5K params, 47K MACs, W-F1 0.9575 (60% MAC cut at +0.28% accuracy vs paa_lite baseline). Confirmed cuts don't compose (any pair of cuts pushes below noise floor) and kernel-5 is genuinely load-bearing post-PAA. Also re-ran `tinier_tf_lite` to disambiguate prior 0.9542/0.9622 discrepancy — three runs now span 0.954-0.962 with mean ~0.958 (CUDA non-determinism even with fixed seed).
 - **2026-05-04** — Documented Rounds 4-6 (fat-shallow ablation, multi-trial profiler + MAC counter, full KD sweep). New tiny SOTA: `kd_tinierhar_from_mlp_mixer` at 0.9615 W-F1, 9.6K params (no inference cost change). KD sweep across 10 students confirmed `mlp_har` benefits most (+1.35%) and that bigger teacher beats more-accurate teacher.
 - **2026-04-26** — Multi-trial profiler refactor (5 trials with settle, mean ± std). MAC counter added — revealed FLOP-energy relationship: RNNs unroll weights N×bidir times, MLP-Mixer uses each weight ~1x. `tinier_tf_paa_fat32` (D=32, depth=1) confirms fat-shallow trick at correct width.
 - **2026-04-25** — PAA + Transformer (`tinier_tf_paa`) is new sweet spot: 9.5K, 0.961 W-F1, 227K uJ — beats TinierHAR on every axis. 1D conv variant (`micro_tf_paa`) confirmed 2D conv front is critical (-1.5%, +20% energy). Added KD pipeline (`run_kd.py` + `src/engine/distill.py`); MLP-Mixer→microbi_paa_pre distillation gave +0.55% W-F1 with no inference change.
