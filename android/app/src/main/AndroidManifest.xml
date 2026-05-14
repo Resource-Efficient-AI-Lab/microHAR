@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- BATTERY_STATS is a system permission; CHARGE_COUNTER works without it on
+         most devices, but declaring it doesn't hurt for older Samsung builds -->
+    <uses-permission android:name="android.permission.BATTERY_STATS"
+                     tools:ignore="ProtectedPermissions" />
+    <!-- WAKE_LOCK so the inference loop survives screen-off pulses on Galaxy S9 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MicroHARBench">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

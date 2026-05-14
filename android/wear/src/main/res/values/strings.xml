@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">microHAR Bench</string>
+    <string name="label_duration">Phase length (s)</string>
+    <string name="btn_run">Run</string>
+    <string name="btn_cancel">Stop</string>
+    <string name="idle">Idle</string>
+    <string name="log_intro">Airplane mode ON, charger OFF.\n</string>
+</resources>

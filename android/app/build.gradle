@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.microhar.bench'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.microhar.bench"
+        minSdk 26          // Galaxy S9 ships Android 8 (API 26); we tested on Android 10
+        targetSdk 33
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            applicationIdSuffix ".debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+
+    buildFeatures { viewBinding true }
+
+    // Don't compress ONNX models — ORT mmaps them
+    androidResources {
+        noCompress 'onnx'
+    }
+
+    packaging {
+        // Reduce APK by trimming x86 libs (Galaxy S9 is arm64; Wear OS S2 is armv7)
+        jniLibs.useLegacyPackaging = false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+    implementation 'androidx.activity:activity-ktx:1.8.2'
+
+    // Kotlin coroutines for off-UI inference loop
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+
+    // ONNX Runtime — full Android variant (all ops, ~10 MB; includes armv7 + arm64)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.16.3'
+}

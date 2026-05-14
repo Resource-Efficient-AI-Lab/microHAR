@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">microHAR Bench</string>
+    <string name="label_model">Model</string>
+    <string name="label_idle_sec">Idle (s)</string>
+    <string name="label_infer_sec">Inference (s)</string>
+    <string name="btn_run">Run</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="idle">Idle</string>
+    <string name="csv_path_fmt">CSV: %1$s</string>
+    <string name="log_intro">microHAR Bench v1\nBefore running: airplane mode ON, brightness fixed, unplug charger.\n</string>
+</resources>
