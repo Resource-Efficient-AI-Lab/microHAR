@@ -52,6 +52,28 @@ class BenchmarkRunner(
         val idle: PhaseStats,
         val inference: PhaseStats,
     ) {
+        /**
+         * Auto-detected scale factor to convert the raw current_now reading into µA.
+         * Android docs say current_now is in µA, but Samsung firmware (incl. Galaxy S9)
+         * commonly returns mA. We compare the inference-phase counter-implied current
+         * (µAh/s × 3600 = µA, always-true unit) against the measured current_now value
+         * and snap to the nearest power-of-1000 to recover the true scale.
+         *   ratio ≈ 1     → already in µA      → scale = 1
+         *   ratio ≈ 1000  → reading is in mA   → scale = 1000
+         */
+        val currentNowScale: Double
+            get() {
+                if (inference.currentUaMean <= 0.0) return 1.0
+                val counterImpliedUA = inference.deltaUAhPerSecond * 3600.0
+                if (counterImpliedUA <= 0.0) return 1.0
+                val hint = counterImpliedUA / inference.currentUaMean
+                return when {
+                    hint > 30.0 -> 1000.0
+                    hint < 0.033 -> 0.001  // unlikely (would mean reading was in nA)
+                    else -> 1.0
+                }
+            }
+
         /** µJ/inference via counter-delta method. Biased high if idle phase is below counter resolution. */
         val energyPerInferenceUJ_counter: Double
             get() {
@@ -62,10 +84,11 @@ class BenchmarkRunner(
                 return if (inference.inferenceCount > 0) totalUJ / inference.inferenceCount else Double.NaN
             }
 
-        /** µJ/inference via current_now sampling. Preferred when idle phase is short. */
+        /** µJ/inference via current_now sampling. Applies auto-detected unit scale. */
         val energyPerInferenceUJ_current: Double
             get() {
-                val attributableUA = inference.currentUaMean - idle.currentUaMean
+                val scale = currentNowScale
+                val attributableUA = (inference.currentUaMean - idle.currentUaMean) * scale
                 val voltage = (idle.voltageMvMean + inference.voltageMvMean) / 2.0
                 val totalUJ = attributableUA * voltage * (inference.durationMs / 1000.0) * 1e-3
                 return if (inference.inferenceCount > 0) totalUJ / inference.inferenceCount else Double.NaN

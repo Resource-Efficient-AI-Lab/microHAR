@@ -75,10 +75,22 @@ def train_model(
     test_labels: np.ndarray,
     config: dict,
     device: torch.device,
+    val_windows: np.ndarray = None,
+    val_labels: np.ndarray = None,
 ) -> Tuple[nn.Module, Dict[str, float]]:
     """Full training loop with early stopping.
 
-    Returns the best model (by macro-F1) and its test metrics.
+    Protocol v2 (leak-free): when val_windows/val_labels are provided, early
+    stopping and best-checkpoint selection monitor macro-F1 on that inner
+    validation split; the test fold is evaluated exactly once, at the end,
+    on the restored best-by-val checkpoint.
+
+    Legacy path (val_windows is None) monitors the TEST fold — this selects
+    the reporting epoch on test data and inflates results; kept only so old
+    runs can be reproduced. A warning is printed when it is used.
+
+    Returns the best model and its test metrics (plus best_epoch, and
+    val_macro_f1 when a validation split is used).
     """
     lr = config.get("lr", 1e-3)
     weight_decay = config.get("weight_decay", 1e-4)
@@ -93,6 +105,21 @@ def train_model(
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, drop_last=False)
     test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False)
 
+    use_val = val_windows is not None and val_labels is not None
+    fixed_epochs = patience <= 0  # no monitoring/selection: train to max_epochs
+    if fixed_epochs:
+        monitor_loader, monitor_name = None, "none"
+    elif use_val:
+        val_ds = WindowedHARDataset(val_windows, val_labels)
+        val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+        monitor_loader, monitor_name = val_loader, "val"
+    else:
+        print(
+            "  WARNING: no validation split provided — early stopping is "
+            "monitoring the TEST fold (legacy, leaky protocol)."
+        )
+        monitor_loader, monitor_name = test_loader, "test"
+
     model = model.to(device)
     criterion = nn.CrossEntropyLoss()
     optimizer = AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
@@ -100,28 +127,33 @@ def train_model(
 
     best_metric = -1.0
     best_state = None
-    best_metrics = {}
+    best_epoch = 0
     epochs_no_improve = 0
 
     for epoch in range(1, max_epochs + 1):
         train_loss = train_one_epoch(model, train_loader, criterion, optimizer, device)
         scheduler.step(epoch)
 
-        metrics = evaluate(model, test_loader, device)
+        if fixed_epochs:
+            if epoch % 10 == 0 or epoch == max_epochs:
+                print(f"  Epoch {epoch:3d} | loss={train_loss:.4f}")
+            continue
+
+        metrics = evaluate(model, monitor_loader, device)
         current = metrics["macro_f1"]
 
         if current > best_metric:
             best_metric = current
             best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
-            best_metrics = metrics.copy()
+            best_epoch = epoch
             epochs_no_improve = 0
         else:
             epochs_no_improve += 1
 
         print(
             f"  Epoch {epoch:3d} | loss={train_loss:.4f} | "
-            f"wf1={metrics['weighted_f1']:.4f} acc={metrics['accuracy']:.4f} "
-            f"mf1={metrics['macro_f1']:.4f}"
+            f"{monitor_name}_wf1={metrics['weighted_f1']:.4f} "
+            f"{monitor_name}_mf1={metrics['macro_f1']:.4f}"
             + (" *" if epochs_no_improve == 0 else "")
         )
 
@@ -129,9 +161,14 @@ def train_model(
             print(f"  Early stopping at epoch {epoch}")
             break
 
-    # Restore best model
+    # Restore best checkpoint (by monitored split), then score the test fold once
     if best_state is not None:
         model.load_state_dict(best_state)
     model = model.to(device)
+
+    best_metrics = evaluate(model, test_loader, device)
+    best_metrics["best_epoch"] = best_epoch
+    if use_val:
+        best_metrics["val_macro_f1"] = best_metric
 
     return model, best_metrics

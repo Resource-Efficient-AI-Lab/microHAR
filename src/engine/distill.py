@@ -58,11 +58,18 @@ def train_with_distillation(
     device: torch.device,
     T: float = 3.0,
     alpha: float = 0.5,
+    val_windows: np.ndarray = None,
+    val_labels: np.ndarray = None,
 ) -> Tuple[nn.Module, Dict[str, float]]:
     """Train a student model with distillation from a frozen teacher.
 
     Mirrors train_model() from trainer.py but uses DistillationLoss.
     Teacher is set to eval mode and gradients disabled.
+
+    Protocol v2: when val_windows/val_labels are provided, early stopping and
+    checkpoint selection monitor the inner validation split and the test fold
+    is scored once at the end; otherwise the legacy (leaky) test-monitored
+    path runs and a warning is printed.
     """
     lr = config.get("lr", 1e-3)
     weight_decay = config.get("weight_decay", 1e-4)
@@ -75,6 +82,20 @@ def train_with_distillation(
     test_ds = WindowedHARDataset(test_windows, test_labels)
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
     test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False)
+
+    use_val = val_windows is not None and val_labels is not None
+    fixed_epochs = patience <= 0  # no monitoring/selection: train to max_epochs
+    if fixed_epochs:
+        monitor_loader = None
+    elif use_val:
+        val_ds = WindowedHARDataset(val_windows, val_labels)
+        monitor_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+    else:
+        print(
+            "  WARNING: no validation split provided — KD early stopping is "
+            "monitoring the TEST fold (legacy, leaky protocol)."
+        )
+        monitor_loader = test_loader
 
     student = student.to(device)
     teacher = teacher.to(device)
@@ -108,11 +129,16 @@ def train_with_distillation(
             n_batches += 1
         scheduler.step(epoch)
 
-        # Eval
+        if fixed_epochs:
+            if epoch % 10 == 0 or epoch == max_epochs:
+                print(f"  KD Epoch {epoch:3d} | loss={total_loss / max(n_batches, 1):.4f}")
+            continue
+
+        # Eval on the monitored split (val under protocol v2)
         student.eval()
         preds, lbls = [], []
         with torch.no_grad():
-            for windows, labels in test_loader:
+            for windows, labels in monitor_loader:
                 windows = windows.to(device)
                 student_logits = student(windows)
                 preds.append(student_logits.argmax(dim=1).cpu().numpy())
@@ -123,7 +149,6 @@ def train_with_distillation(
         if current > best_metric:
             best_metric = current
             best_state = {k: v.cpu().clone() for k, v in student.state_dict().items()}
-            best_metrics = metrics.copy()
             epochs_no_improve = 0
         else:
             epochs_no_improve += 1
@@ -142,4 +167,17 @@ def train_with_distillation(
     if best_state is not None:
         student.load_state_dict(best_state)
     student = student.to(device)
+
+    # Score the test fold once, on the restored best checkpoint
+    student.eval()
+    preds, lbls = [], []
+    with torch.no_grad():
+        for windows, labels in test_loader:
+            windows = windows.to(device)
+            student_logits = student(windows)
+            preds.append(student_logits.argmax(dim=1).cpu().numpy())
+            lbls.append(labels.numpy())
+    best_metrics = compute_metrics(np.concatenate(lbls), np.concatenate(preds))
+    if use_val:
+        best_metrics["val_macro_f1"] = best_metric
     return student, best_metrics

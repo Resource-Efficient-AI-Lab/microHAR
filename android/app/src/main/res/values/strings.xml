@@ -4,6 +4,8 @@
     <string name="label_model">Model</string>
     <string name="label_idle_sec">Idle (s)</string>
     <string name="label_infer_sec">Inference (s)</string>
+    <string name="label_repeats">Runs (×)</string>
+    <string name="label_pause_min">Pause between (min)</string>
     <string name="btn_run">Run</string>
     <string name="btn_cancel">Cancel</string>
     <string name="idle">Idle</string>

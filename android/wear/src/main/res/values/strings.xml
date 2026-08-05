@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">microHAR Bench</string>
     <string name="label_duration">Phase length (s)</string>
+    <string name="label_repeats">Runs ×</string>
+    <string name="label_pause_min">Pause (min)</string>
     <string name="btn_run">Run</string>
     <string name="btn_cancel">Stop</string>
     <string name="idle">Idle</string>

@@ -104,33 +104,69 @@ def run_experiment(
         train_subjects = [unique_subjects[i] for i in train_idx]
         test_subjects = [unique_subjects[i] for i in test_idx]
 
+        # Protocol v2: deterministic inner validation split for early stopping.
+        # Every 5th training subject (~20%), subject-grouped; identical across
+        # seeds and models because GroupKFold and this rule are deterministic.
+        # training.val_split: false disables the carve-out (fixed-epoch mode).
+        use_val_split = train_cfg.get("val_split", True)
+        if use_val_split:
+            val_subjects = sorted(train_subjects)[::5]
+            inner_train_subjects = [
+                s for s in sorted(train_subjects) if s not in set(val_subjects)
+            ]
+        else:
+            val_subjects = []
+            inner_train_subjects = sorted(train_subjects)
+
         print(f"\n{'='*60}")
         print(f"Fold {fold}/{n_folds}")
-        print(f"  Train subjects: {train_subjects}")
+        print(f"  Train subjects: {inner_train_subjects}")
+        print(f"  Val   subjects: {val_subjects}")
         print(f"  Test  subjects: {test_subjects}")
-
-        # Prepare windowed + normalized data
-        train_windows, train_labels, test_windows, test_labels = prepare_fold_data(
-            har_data,
-            train_subjects,
-            test_subjects,
-            window_size=window_size,
-            stride=stride,
-            pre_windowed=pre_windowed,
-        )
-        print(
-            f"  Train windows: {train_windows.shape} | "
-            f"Test windows: {test_windows.shape}"
-        )
 
         # ── Train & evaluate ────────────────────────────────────────────────
         if is_classical(model_name):
+            # No epoch selection → no leakage; classical models use the full
+            # training partition.
+            train_windows, train_labels, test_windows, test_labels = prepare_fold_data(
+                har_data,
+                train_subjects,
+                test_subjects,
+                window_size=window_size,
+                stride=stride,
+                pre_windowed=pre_windowed,
+            )
             print(f"  Training classical model: {model_name}")
             metrics = train_classical(
                 model_name, train_windows, train_labels, test_windows, test_labels
             )
             efficiency = {"params_k": "", "size_kb": "", "latency_ms": "", "energy_uj": ""}
         else:
+            # Windows + normalization from inner-train statistics only.
+            train_windows, train_labels, test_windows, test_labels = prepare_fold_data(
+                har_data,
+                inner_train_subjects,
+                test_subjects,
+                window_size=window_size,
+                stride=stride,
+                pre_windowed=pre_windowed,
+            )
+            if use_val_split:
+                _, _, val_windows, val_labels = prepare_fold_data(
+                    har_data,
+                    inner_train_subjects,
+                    val_subjects,
+                    window_size=window_size,
+                    stride=stride,
+                    pre_windowed=pre_windowed,
+                )
+            else:
+                val_windows, val_labels = None, None
+            print(
+                f"  Train windows: {train_windows.shape} | "
+                f"Val windows: {val_windows.shape if val_windows is not None else '(none)'} | "
+                f"Test windows: {test_windows.shape}"
+            )
             model = create_model(
                 model_name,
                 num_channels=har_data.num_channels,
@@ -141,6 +177,7 @@ def run_experiment(
             model, metrics = train_model(
                 model, train_windows, train_labels,
                 test_windows, test_labels, train_cfg, device,
+                val_windows=val_windows, val_labels=val_labels,
             )
 
             # Profile only on fold 1

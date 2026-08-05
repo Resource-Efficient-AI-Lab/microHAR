@@ -76,13 +76,55 @@
         app:layout_constraintTop_toBottomOf="@id/tvInferLabel"
         app:layout_constraintStart_toEndOf="@id/etIdleSec" />
 
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/label_repeats"
+        android:layout_marginTop="12dp"
+        android:id="@+id/tvRepeatsLabel"
+        app:layout_constraintTop_toBottomOf="@id/etIdleSec"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <EditText
+        android:id="@+id/etRepeats"
+        android:layout_width="120dp"
+        android:layout_height="wrap_content"
+        android:inputType="number"
+        android:hint="1"
+        android:autofillHints="off"
+        android:layout_marginTop="4dp"
+        app:layout_constraintTop_toBottomOf="@id/tvRepeatsLabel"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/label_pause_min"
+        android:layout_marginTop="12dp"
+        android:layout_marginStart="24dp"
+        android:id="@+id/tvPauseLabel"
+        app:layout_constraintTop_toBottomOf="@id/etIdleSec"
+        app:layout_constraintStart_toEndOf="@id/etRepeats" />
+
+    <EditText
+        android:id="@+id/etPauseMin"
+        android:layout_width="120dp"
+        android:layout_height="wrap_content"
+        android:inputType="number"
+        android:hint="5"
+        android:autofillHints="off"
+        android:layout_marginTop="4dp"
+        android:layout_marginStart="24dp"
+        app:layout_constraintTop_toBottomOf="@id/tvPauseLabel"
+        app:layout_constraintStart_toEndOf="@id/etRepeats" />
+
     <Button
         android:id="@+id/btnRun"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:text="@string/btn_run"
         android:layout_marginTop="16dp"
-        app:layout_constraintTop_toBottomOf="@id/etIdleSec"
+        app:layout_constraintTop_toBottomOf="@id/etRepeats"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toStartOf="@id/btnCancel"
         android:layout_marginEnd="8dp" />
@@ -94,7 +136,7 @@
         android:text="@string/btn_cancel"
         android:enabled="false"
         android:layout_marginTop="16dp"
-        app:layout_constraintTop_toBottomOf="@id/etIdleSec"
+        app:layout_constraintTop_toBottomOf="@id/etRepeats"
         app:layout_constraintStart_toEndOf="@id/btnRun"
         app:layout_constraintEnd_toEndOf="parent" />
 

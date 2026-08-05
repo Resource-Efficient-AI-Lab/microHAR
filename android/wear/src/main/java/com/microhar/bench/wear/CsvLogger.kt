@@ -22,6 +22,17 @@ class CsvLogger(context: Context) {
     init {
         if (!file.exists()) {
             file.writeText(HEADER + "\n")
+        } else {
+            // Schema may have drifted across app versions. If the on-disk header
+            // doesn't match the current HEADER, rewrite line 1 in place so the
+            // column labels line up with whatever the latest append() writes.
+            val lines = file.readLines()
+            val onDisk = lines.firstOrNull().orEmpty()
+            if (onDisk != HEADER) {
+                val rest = if (lines.isNotEmpty()) lines.drop(1) else emptyList()
+                file.writeText(HEADER + "\n")
+                for (l in rest) file.appendText(l + "\n")
+            }
         }
     }
 
@@ -49,6 +60,7 @@ class CsvLogger(context: Context) {
             result.inference.latencyUsP95.toString(),
             "%.3f".format(result.energyPerInferenceUJ_counter),
             "%.3f".format(result.energyPerInferenceUJ_current),
+            "%.0f".format(result.currentNowScale),
         ).joinToString(",")
         file.appendText(row + "\n")
     }
@@ -62,6 +74,6 @@ class CsvLogger(context: Context) {
                 "infer_duration_ms,infer_uah_per_s,infer_current_ua," +
                 "voltage_mv_idle,voltage_mv_infer,temp_c_start,temp_c_end," +
                 "infer_count,latency_us_mean,latency_us_std,latency_us_p50,latency_us_p95," +
-                "energy_uj_per_inf_counter,energy_uj_per_inf_current"
+                "energy_uj_per_inf_counter,energy_uj_per_inf_current,current_now_scale"
     }
 }

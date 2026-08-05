@@ -7,7 +7,9 @@ import android.widget.ArrayAdapter
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.microhar.bench.databinding.ActivityMainBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -20,6 +22,7 @@ class MainActivity : AppCompatActivity() {
     // Models bundled in assets/models/. Display label -> asset path.
     private val models: List<Pair<String, String>> = listOf(
         "tinier_tf_paa_lite_f2 (3.5K, 47K MACs)" to "models/tinier_tf_paa_lite_f2_fp32.onnx",
+        "tinier_tf_paa_lite_b2 (4.2K / 81K MACs)" to "models/tinier_tf_paa_lite_b2_fp32.onnx",
         "tinier_tf_paa       (9.5K, 120K MACs)" to "models/tinier_tf_paa_fp32.onnx",
         "tinier_tf_paa_fat32 (12.4K, 123K MACs)" to "models/tinier_tf_paa_fat32_fp32.onnx",
         "tinier_tf           (9.8K, 232K MACs)" to "models/tinier_tf_fp32.onnx",
@@ -46,6 +49,8 @@ class MainActivity : AppCompatActivity() {
         )
         binding.etIdleSec.setText("300")
         binding.etInferSec.setText("300")
+        binding.etRepeats.setText("1")
+        binding.etPauseMin.setText("5")
 
         binding.btnRun.setOnClickListener { startBenchmark() }
         binding.btnCancel.setOnClickListener {
@@ -64,33 +69,57 @@ class MainActivity : AppCompatActivity() {
         val (label, assetPath) = models[idx]
         val idleSec = binding.etIdleSec.text.toString().toIntOrNull() ?: 300
         val inferSec = binding.etInferSec.text.toString().toIntOrNull() ?: 300
+        val repeats = (binding.etRepeats.text.toString().toIntOrNull() ?: 1).coerceIn(1, 99)
+        val pauseMin = (binding.etPauseMin.text.toString().toIntOrNull() ?: 0).coerceIn(0, 999)
 
         setRunning(true)
         appendLog("\n=== $label ===")
-        appendLog("Idle ${idleSec}s + Inference ${inferSec}s")
+        appendLog("$repeats run(s): idle ${idleSec}s + inference ${inferSec}s, ${pauseMin} min pause between runs")
         appendLog("Reminder: airplane mode ON, brightness fixed, charger UNPLUGGED.")
 
         currentJob = lifecycleScope.launch {
             try {
-                val result = runner.run(
-                    modelAssetPath = assetPath,
-                    modelLabel = label,
-                    idleDurationMs = idleSec * 1000L,
-                    inferenceDurationMs = inferSec * 1000L,
-                )
-                logger.append(result, deviceLabel = "phone")
-                appendLog(
-                    """
-                    Done. Latency: ${"%.1f".format(result.inference.latencyUsMean / 1000.0)} ± ${"%.2f".format(result.inference.latencyUsStd / 1000.0)} ms
-                    Counter — idle ${"%.2f".format(result.idle.deltaUAhPerSecond)} / infer ${"%.2f".format(result.inference.deltaUAhPerSecond)} µAh/s
-                    Current — idle ${"%.0f".format(result.idle.currentUaMean)} / infer ${"%.0f".format(result.inference.currentUaMean)} µA
-                    Energy (counter):  ${"%.3f".format(result.energyPerInferenceUJ_counter)} µJ/inference
-                    Energy (current):  ${"%.3f".format(result.energyPerInferenceUJ_current)} µJ/inference
-                    Temp: ${"%.1f".format(result.idle.tempStartC)} → ${"%.1f".format(result.inference.tempEndC)} °C
-                    """.trimIndent()
-                )
-            } catch (t: Throwable) {
-                appendLog("ERROR: ${t.javaClass.simpleName}: ${t.message}")
+                var completed = 0
+                for (rep in 1..repeats) {
+                    appendLog("\n[run $rep/$repeats]")
+                    try {
+                        val result = runner.run(
+                            modelAssetPath = assetPath,
+                            modelLabel = label,
+                            idleDurationMs = idleSec * 1000L,
+                            inferenceDurationMs = inferSec * 1000L,
+                        )
+                        logger.append(result, deviceLabel = "phone")
+                        completed++
+                        appendLog(
+                            """
+                            Done. Latency: ${"%.1f".format(result.inference.latencyUsMean / 1000.0)} ± ${"%.2f".format(result.inference.latencyUsStd / 1000.0)} ms
+                            Counter — idle ${"%.2f".format(result.idle.deltaUAhPerSecond)} / infer ${"%.2f".format(result.inference.deltaUAhPerSecond)} µAh/s
+                            Current — idle ${"%.0f".format(result.idle.currentUaMean)} / infer ${"%.0f".format(result.inference.currentUaMean)} µA
+                            Energy (counter):  ${"%.3f".format(result.energyPerInferenceUJ_counter)} µJ/inference
+                            Energy (current):  ${"%.3f".format(result.energyPerInferenceUJ_current)} µJ/inference (current_now_scale=${"%.0f".format(result.currentNowScale)})
+                            Temp: ${"%.1f".format(result.idle.tempStartC)} → ${"%.1f".format(result.inference.tempEndC)} °C
+                            """.trimIndent()
+                        )
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (t: Throwable) {
+                        appendLog("ERROR (run $rep/$repeats): ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                    if (rep < repeats && pauseMin > 0) {
+                        var remainingSec = pauseMin * 60
+                        while (remainingSec > 0) {
+                            binding.tvProgress.text = "Cooldown %d:%02d — next run %d/%d".format(
+                                remainingSec / 60, remainingSec % 60, rep + 1, repeats,
+                            )
+                            val step = minOf(15, remainingSec)
+                            delay(step * 1000L)
+                            remainingSec -= step
+                        }
+                    }
+                }
+                appendLog("\n[session complete: $completed/$repeats runs logged]")
+                binding.tvProgress.text = getString(R.string.idle)
             } finally {
                 setRunning(false)
             }
@@ -103,6 +132,8 @@ class MainActivity : AppCompatActivity() {
         binding.spModel.isEnabled = !running
         binding.etIdleSec.isEnabled = !running
         binding.etInferSec.isEnabled = !running
+        binding.etRepeats.isEnabled = !running
+        binding.etPauseMin.isEnabled = !running
         binding.progressBar.visibility = if (running) View.VISIBLE else View.GONE
     }
 
