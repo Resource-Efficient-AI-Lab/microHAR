@@ -42,6 +42,7 @@ FAMILY = {
 TEXT_PRIMARY = "#0b0b0b"
 TEXT_SECONDARY = "#52514e"
 GRID = "#e3e2df"
+ERRBAR = "#c2c1bd"
 FRONTIER = "#9b9a96"
 
 
@@ -95,7 +96,7 @@ def panel(ax, device_csv, frag_idx, title, logx):
         (e_mean, e_std), (a_mean, a_std) = en, acc[key]
         c = FAMILY[fam]["color"]
         ax.errorbar(e_mean, a_mean, xerr=e_std, yerr=a_std, fmt="none",
-                    ecolor=GRID, elinewidth=1.0, capsize=2, capthick=1.0, zorder=2)
+                    ecolor=ERRBAR, elinewidth=1.1, capsize=2, capthick=1.1, zorder=2)
         ax.scatter([e_mean], [a_mean], s=52, color=c, edgecolors="white",
                    linewidths=1.4, zorder=4)
         # placement: "r" right, "l" left, "a" above, "b" below (per-name override)
@@ -126,7 +127,7 @@ def panel(ax, device_csv, frag_idx, title, logx):
     else:
         ax.set_xlabel("Energy per inference (µJ)", fontsize=8.5)
     ax.set_title(title, fontsize=9, color=TEXT_PRIMARY, pad=8)
-    ax.set_ylim(0.918, 0.968)
+    ax.set_ylim(0.913, 0.968)
     ax.grid(True, color=GRID, linewidth=0.7, zorder=0)
     ax.set_axisbelow(True)
     for s in ("top", "right"):
@@ -139,7 +140,7 @@ def panel(ax, device_csv, frag_idx, title, logx):
 
 def main():
     plt.rcParams["font.family"] = "DejaVu Sans"
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.6))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.8))
     panel(ax1, "bench_results_galaxy_s9.csv", 0, "Phone", logx=True)
     panel(ax2, "bench_results_ticwatch_s2.csv", 1, "Smartwatch", logx=False)
     ax1.set_ylabel("Weighted F1 (across-seed mean)", fontsize=8.5)
