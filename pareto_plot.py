@@ -24,6 +24,7 @@ ROOT = Path(__file__).parent
 MODELS = {
     "tinier_tf_paa_lite_f2": ("f2", "micro", "tinier_tf_paa_lite_f2", "paa_lite_f2"),
     "tinier_tf_paa_lite_b2": ("b2", "micro", "tinier_tf_paa_lite_b2", "paa_lite_b2"),
+    "tinier_tf_paa_lite": ("lite", "micro", "tinier_tf_paa_lite (", "paa_lite ("),
     "tinier_tf_paa_fat32": ("wst", "micro", "tinier_tf_paa_fat32", "paa_fat32"),
     "tinier_tf_paa": ("paa", "micro", "tinier_tf_paa ", "paa ("),
     "tinier_tf": ("microHAR", "micro", "tinier_tf ", "tinier_tf ("),
@@ -99,7 +100,8 @@ def panel(ax, device_csv, frag_idx, title, logx):
                    linewidths=1.4, zorder=4)
         # placement: "r" right, "l" left, "a" above, "b" below (per-name override)
         place = {"f2": "b", "paa": "l", "TinierHAR": "a", "MLP-Mixer": "l",
-                 "wst": "b", "MicroBi": "r", "b2": "r", "microHAR": "r"}[name]
+                 "wst": "a", "MicroBi": "r", "b2": "b", "microHAR": "r",
+                 "lite": "r"}[name]
         if place == "r":
             xy, ha, va = ((e_mean * 1.06 if logx else e_mean + 28), a_mean), "left", "center"
         elif place == "l":

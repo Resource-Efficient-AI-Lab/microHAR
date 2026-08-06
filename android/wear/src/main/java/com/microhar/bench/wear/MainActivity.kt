@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private val models: List<Pair<String, String>> = listOf(
         "paa_lite_f2 (3.5K)" to "models/tinier_tf_paa_lite_f2_fp32.onnx",
         "paa_lite_b2 (4.2K)" to "models/tinier_tf_paa_lite_b2_fp32.onnx",
+        "paa_lite (4.5K)" to "models/tinier_tf_paa_lite_fp32.onnx",
         "paa (9.5K)" to "models/tinier_tf_paa_fp32.onnx",
         "paa_fat32 (12.4K)" to "models/tinier_tf_paa_fat32_fp32.onnx",
         "tinier_tf (9.8K)" to "models/tinier_tf_fp32.onnx",
