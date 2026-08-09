@@ -116,7 +116,7 @@ def panel(ax, device_csv, frag_idx, title, logx):
         pts_for_front.append((e_mean, a_mean))
 
     fx, fy = frontier(pts_for_front)
-    ax.plot(fx, fy, ls=(0, (4, 3)), lw=1.6, color=FRONTIER, zorder=3)
+    ax.plot(fx, fy, ls=(0, (4, 2)), lw=2.2, color="#6f6e6a", zorder=5)
 
     if logx:
         ax.set_xscale("log")
