@@ -61,11 +61,16 @@ def _imu_cols(base: int):
 SENSOR_COLS = _imu_cols(3) + _imu_cols(16) + _imu_cols(29)  # 27 columns
 
 
-def load_pamap2(datasets_dir: str) -> HARData:
+# The six PAMAP2 activities with direct UCI HAR equivalents:
+# lying, sitting, standing, walking, ascending stairs, descending stairs
+UCI_HAR_EQUIVALENT_IDS = [1, 2, 3, 4, 12, 13]
+
+
+def load_pamap2(datasets_dir: str, activity_ids=None) -> HARData:
     root = os.path.join(datasets_dir, "PAMAP2_Dataset", "Protocol")
 
     # Build contiguous label mapping
-    sorted_acts = sorted(ACTIVITY_MAP.keys())
+    sorted_acts = sorted(activity_ids) if activity_ids else sorted(ACTIVITY_MAP.keys())
     act_to_idx = {a: i for i, a in enumerate(sorted_acts)}
     class_names = [ACTIVITY_MAP[a] for a in sorted_acts]
     num_classes = len(class_names)
@@ -110,3 +115,8 @@ def load_pamap2(datasets_dir: str) -> HARData:
         sampling_rate=100,
         num_channels=len(SENSOR_COLS),
     )
+
+
+def load_pamap2_6(datasets_dir: str) -> HARData:
+    """PAMAP2 restricted to the six UCI HAR-equivalent activities."""
+    return load_pamap2(datasets_dir, activity_ids=UCI_HAR_EQUIVALENT_IDS)
