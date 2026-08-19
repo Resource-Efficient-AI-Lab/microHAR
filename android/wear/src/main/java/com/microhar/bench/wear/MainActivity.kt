@@ -21,16 +21,27 @@ class MainActivity : AppCompatActivity() {
     private var currentJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
-    // 6 models — mlp_mixer (421K params, 1.7MB) excluded; it's 12x outlier for the watch.
-    private val models: List<Pair<String, String>> = listOf(
-        "paa_lite_f2 (3.5K)" to "models/tinier_tf_paa_lite_f2_fp32.onnx",
-        "paa_lite_b2 (4.2K)" to "models/tinier_tf_paa_lite_b2_fp32.onnx",
-        "paa_lite (4.5K)" to "models/tinier_tf_paa_lite_fp32.onnx",
-        "paa (9.5K)" to "models/tinier_tf_paa_fp32.onnx",
-        "paa_fat32 (12.4K)" to "models/tinier_tf_paa_fat32_fp32.onnx",
-        "tinier_tf (9.8K)" to "models/tinier_tf_fp32.onnx",
-        "tinierhar (9.6K)" to "models/tinierhar_fp32.onnx",
-        "microbi_lstm (10.5K)" to "models/microbi_convlstm_fp32.onnx",
+    // mlp_mixer (421K params, 1.7MB) excluded; it's 12x outlier for the watch.
+    // UCI HAR configs are 128x9; PAMAP2 (p2_) configs are 128x27.
+    private data class ModelEntry(val label: String, val asset: String, val channels: Int)
+
+    private val models: List<ModelEntry> = listOf(
+        ModelEntry("paa_lite_f2 (3.5K)", "models/tinier_tf_paa_lite_f2_fp32.onnx", 9),
+        ModelEntry("paa_lite_b2 (4.2K)", "models/tinier_tf_paa_lite_b2_fp32.onnx", 9),
+        ModelEntry("paa_lite (4.5K)", "models/tinier_tf_paa_lite_fp32.onnx", 9),
+        ModelEntry("paa (9.5K)", "models/tinier_tf_paa_fp32.onnx", 9),
+        ModelEntry("paa_fat32 (12.4K)", "models/tinier_tf_paa_fat32_fp32.onnx", 9),
+        ModelEntry("tinier_tf (9.8K)", "models/tinier_tf_fp32.onnx", 9),
+        ModelEntry("tinierhar (9.6K)", "models/tinierhar_fp32.onnx", 9),
+        ModelEntry("microbi_lstm (10.5K)", "models/microbi_convlstm_fp32.onnx", 9),
+        ModelEntry("p2_paa_lite_f2 (4.8K)", "models/p2_tinier_tf_paa_lite_f2_fp32.onnx", 27),
+        ModelEntry("p2_paa_lite_b2 (6.7K)", "models/p2_tinier_tf_paa_lite_b2_fp32.onnx", 27),
+        ModelEntry("p2_paa_lite (7.0K)", "models/p2_tinier_tf_paa_lite_fp32.onnx", 27),
+        ModelEntry("p2_paa (12.6K)", "models/p2_tinier_tf_paa_fp32.onnx", 27),
+        ModelEntry("p2_paa_fat32 (17.4K)", "models/p2_tinier_tf_paa_fat32_fp32.onnx", 27),
+        ModelEntry("p2_tinier_tf (13.0K)", "models/p2_tinier_tf_fp32.onnx", 27),
+        ModelEntry("p2_tinierhar (23.8K)", "models/p2_tinierhar_fp32.onnx", 27),
+        ModelEntry("p2_microbi_lstm (12.5K)", "models/p2_microbi_convlstm_fp32.onnx", 27),
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,7 +56,7 @@ class MainActivity : AppCompatActivity() {
         binding.spModel.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
-            models.map { it.first },
+            models.map { it.label },
         )
         // Watches: smaller default durations are friendlier but still measurable
         binding.etDuration.setText("300")
@@ -66,7 +77,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startBenchmark() {
         val idx = binding.spModel.selectedItemPosition.coerceAtLeast(0)
-        val (label, assetPath) = models[idx]
+        val (label, assetPath, channels) = models[idx]
         val durationSec = binding.etDuration.text.toString().toIntOrNull() ?: 300
         val repeats = (binding.etRepeats.text.toString().toIntOrNull() ?: 1).coerceIn(1, 99)
         val pauseMin = (binding.etPauseMin.text.toString().toIntOrNull() ?: 0).coerceIn(0, 999)
@@ -95,6 +106,7 @@ class MainActivity : AppCompatActivity() {
                             modelLabel = label,
                             idleDurationMs = durationSec * 1000L,
                             inferenceDurationMs = durationSec * 1000L,
+                            inputChannels = channels,
                         )
                         logger.append(result, deviceLabel = "watch")
                         completed++

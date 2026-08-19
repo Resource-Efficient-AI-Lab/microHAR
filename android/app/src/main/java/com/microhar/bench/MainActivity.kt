@@ -19,17 +19,29 @@ class MainActivity : AppCompatActivity() {
     private val runner by lazy { BenchmarkRunner(this) }
     private var currentJob: Job? = null
 
-    // Models bundled in assets/models/. Display label -> asset path.
-    private val models: List<Pair<String, String>> = listOf(
-        "tinier_tf_paa_lite_f2 (3.5K, 47K MACs)" to "models/tinier_tf_paa_lite_f2_fp32.onnx",
-        "tinier_tf_paa_lite_b2 (4.2K / 81K MACs)" to "models/tinier_tf_paa_lite_b2_fp32.onnx",
-        "tinier_tf_paa_lite (4.5K / 115K MACs)" to "models/tinier_tf_paa_lite_fp32.onnx",
-        "tinier_tf_paa       (9.5K, 120K MACs)" to "models/tinier_tf_paa_fp32.onnx",
-        "tinier_tf_paa_fat32 (12.4K, 123K MACs)" to "models/tinier_tf_paa_fat32_fp32.onnx",
-        "tinier_tf           (9.8K, 232K MACs)" to "models/tinier_tf_fp32.onnx",
-        "tinierhar           (9.6K, 500K MACs)" to "models/tinierhar_fp32.onnx",
-        "microbi_convlstm    (10.5K, 436K MACs)" to "models/microbi_convlstm_fp32.onnx",
-        "mlp_mixer           (421.7K, 562K MACs)" to "models/mlp_mixer_fp32.onnx",
+    // Models bundled in assets/models/: (display label, asset path, input channels).
+    // UCI HAR configs are 128x9; PAMAP2 (p2_) configs are 128x27.
+    private data class ModelEntry(val label: String, val asset: String, val channels: Int)
+
+    private val models: List<ModelEntry> = listOf(
+        ModelEntry("tinier_tf_paa_lite_f2 (3.5K, 47K MACs)", "models/tinier_tf_paa_lite_f2_fp32.onnx", 9),
+        ModelEntry("tinier_tf_paa_lite_b2 (4.2K / 81K MACs)", "models/tinier_tf_paa_lite_b2_fp32.onnx", 9),
+        ModelEntry("tinier_tf_paa_lite (4.5K / 115K MACs)", "models/tinier_tf_paa_lite_fp32.onnx", 9),
+        ModelEntry("tinier_tf_paa       (9.5K, 120K MACs)", "models/tinier_tf_paa_fp32.onnx", 9),
+        ModelEntry("tinier_tf_paa_fat32 (12.4K, 123K MACs)", "models/tinier_tf_paa_fat32_fp32.onnx", 9),
+        ModelEntry("tinier_tf           (9.8K, 232K MACs)", "models/tinier_tf_fp32.onnx", 9),
+        ModelEntry("tinierhar           (9.6K, 500K MACs)", "models/tinierhar_fp32.onnx", 9),
+        ModelEntry("microbi_convlstm    (10.5K, 436K MACs)", "models/microbi_convlstm_fp32.onnx", 9),
+        ModelEntry("mlp_mixer           (421.7K, 562K MACs)", "models/mlp_mixer_fp32.onnx", 9),
+        ModelEntry("p2_tinier_tf_paa_lite_f2 (4.8K / 169K MACs)", "models/p2_tinier_tf_paa_lite_f2_fp32.onnx", 27),
+        ModelEntry("p2_tinier_tf_paa_lite_b2 (6.7K / 282K MACs)", "models/p2_tinier_tf_paa_lite_b2_fp32.onnx", 27),
+        ModelEntry("p2_tinier_tf_paa_lite (7.0K / 372K MACs)", "models/p2_tinier_tf_paa_lite_fp32.onnx", 27),
+        ModelEntry("p2_tinier_tf_paa (12.6K / 467K MACs)", "models/p2_tinier_tf_paa_fp32.onnx", 27),
+        ModelEntry("p2_tinier_tf_paa_fat32 (17.4K / 534K MACs)", "models/p2_tinier_tf_paa_fat32_fp32.onnx", 27),
+        ModelEntry("p2_tinier_tf (13.0K / 975K MACs)", "models/p2_tinier_tf_fp32.onnx", 27),
+        ModelEntry("p2_tinierhar (23.8K / 1264K MACs)", "models/p2_tinierhar_fp32.onnx", 27),
+        ModelEntry("p2_microbi_convlstm (12.5K / 605K MACs)", "models/p2_microbi_convlstm_fp32.onnx", 27),
+        ModelEntry("p2_mlp_mixer (441.7K / 8309K MACs)", "models/p2_mlp_mixer_fp32.onnx", 27),
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +58,7 @@ class MainActivity : AppCompatActivity() {
         binding.spModel.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
-            models.map { it.first },
+            models.map { it.label },
         )
         binding.etIdleSec.setText("300")
         binding.etInferSec.setText("300")
@@ -67,7 +79,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startBenchmark() {
         val idx = binding.spModel.selectedItemPosition.coerceAtLeast(0)
-        val (label, assetPath) = models[idx]
+        val (label, assetPath, channels) = models[idx]
         val idleSec = binding.etIdleSec.text.toString().toIntOrNull() ?: 300
         val inferSec = binding.etInferSec.text.toString().toIntOrNull() ?: 300
         val repeats = (binding.etRepeats.text.toString().toIntOrNull() ?: 1).coerceIn(1, 99)
@@ -89,6 +101,7 @@ class MainActivity : AppCompatActivity() {
                             modelLabel = label,
                             idleDurationMs = idleSec * 1000L,
                             inferenceDurationMs = inferSec * 1000L,
+                            inputChannels = channels,
                         )
                         logger.append(result, deviceLabel = "phone")
                         completed++

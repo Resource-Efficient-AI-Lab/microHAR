@@ -1,0 +1,9 @@
+label,n,e_current_mean_uj,e_current_std_uj,latency_ms_mean,counter_all_zero
+p2_paa_lite_f2 (4.8K),5,1333.4,233.3,4.724,True
+p2_paa_lite_b2 (6.7K),5,1672.5,79.0,5.383,True
+p2_paa_lite (7.0K),6,1655.4,123.6,6.455,True
+p2_paa (12.6K),5,1761.3,195.0,7.803,True
+p2_paa_fat32 (17.4K),5,1685.9,199.2,7.077,True
+p2_tinier_tf (13.0K),5,2888.4,300.1,12.479,True
+p2_tinierhar (23.8K),5,2721.7,228.0,11.883,True
+p2_microbi_lstm (12.5K),4,1054.2,195.9,4.787,True

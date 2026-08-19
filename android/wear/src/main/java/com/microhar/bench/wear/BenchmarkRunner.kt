@@ -103,6 +103,7 @@ class BenchmarkRunner(
         modelLabel: String,
         idleDurationMs: Long,
         inferenceDurationMs: Long,
+        inputChannels: Int = 9,
     ): Result = coroutineScope {
         val probe = BatteryProbe(context)
 
@@ -141,7 +142,7 @@ class BenchmarkRunner(
 
         // --- Phase B: inference loop ----------------------------------------
         _progress.value = "$modelLabel — loading model…"
-        val bench = OnnxBenchmark(context, modelAssetPath)
+        val bench = OnnxBenchmark(context, modelAssetPath, longArrayOf(1, 128, inputChannels.toLong()))
         try {
             _progress.value = "$modelLabel — inference (${inferenceDurationMs / 1000}s)…"
             val inferStart = probe.snapshot()
