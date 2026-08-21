@@ -46,7 +46,7 @@ class LearnedPAA(nn.Module):
 
 from .micro_tf_paa import MicroTFPAA  # noqa: E402
 from .microbi_paa_pre import MicroBiPAAPre  # noqa: E402
-from .tinier_tf_paa import TinierTransformerPAA  # noqa: E402
+from .microhar_paa import MicroHARPAA  # noqa: E402
 
 
 @register_model("microbi_lpaa_pre")
@@ -72,9 +72,9 @@ class MicroBiLPAAPre(MicroBiPAAPre):
         return self.fc(self.dropout(h))
 
 
-@register_model("tinier_tf_lpaa")
-class TinierTransformerLPAA(nn.Module):
-    """tinier_tf_paa with learned PAA at the input."""
+@register_model("microhar_lpaa")
+class MicroHARLPAA(nn.Module):
+    """microhar_paa with learned PAA at the input."""
 
     def __init__(self, num_channels, window_size, num_classes, paa_factor=2, **kwargs):
         super().__init__()
@@ -83,8 +83,8 @@ class TinierTransformerLPAA(nn.Module):
         self.paa_factor = paa_factor
         self.learned_paa = LearnedPAA(num_channels, factor=paa_factor)
         # Inner model expects input of length window_size // paa_factor
-        from .tinier_tf import TinierTransformer
-        self.model = TinierTransformer(
+        from .microhar import MicroHAR
+        self.model = MicroHAR(
             num_channels=num_channels,
             window_size=window_size // paa_factor,
             num_classes=num_classes,
@@ -96,9 +96,9 @@ class TinierTransformerLPAA(nn.Module):
         return self.model(x)
 
 
-@register_model("tinier_tf_lpaa_fat32")
-class TinierTransformerLPAAFat32(TinierTransformerLPAA):
-    """tinier_tf_paa_fat32 with learned PAA."""
+@register_model("microhar_lpaa_fat32")
+class MicroHARLPAAFat32(MicroHARLPAA):
+    """microhar_paa_fat32 with learned PAA."""
 
     def __init__(self, num_channels, window_size, num_classes, **kwargs):
         kwargs.setdefault("dim", 32)

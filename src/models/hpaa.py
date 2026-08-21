@@ -4,7 +4,7 @@ Compute PAA at multiple factors, align them to a common length via repeat,
 and concatenate along the channel dim. Gives the downstream pipeline
 direct access to both medium- and coarse-resolution views simultaneously.
 
-For tinier_tf_paa_fat32 with PAA factors {2, 4}:
+For microhar_paa_fat32 with PAA factors {2, 4}:
   Input (B, 128, 9)
   PAA(2) -> (B, 64, 9)
   PAA(4) -> (B, 32, 9) -> repeat 2x along time -> (B, 64, 9)
@@ -19,7 +19,7 @@ import torch.nn.functional as F
 
 from .registry import register_model
 from .microbi_paa import paa
-from .tinier_tf import TinierTransformer
+from .microhar import MicroHAR
 
 
 def hierarchical_paa(x: torch.Tensor, factors=(2, 4)) -> torch.Tensor:
@@ -39,9 +39,9 @@ def hierarchical_paa(x: torch.Tensor, factors=(2, 4)) -> torch.Tensor:
     return torch.cat(parts, dim=-1)         # (B, target_len, len(factors) * C)
 
 
-@register_model("tinier_tf_hpaa_fat32")
-class TinierTransformerHPAAFat32(nn.Module):
-    """tinier_tf_paa_fat32 with hierarchical PAA at the input."""
+@register_model("microhar_hpaa_fat32")
+class MicroHARHPAAFat32(nn.Module):
+    """microhar_paa_fat32 with hierarchical PAA at the input."""
 
     def __init__(
         self,
@@ -66,7 +66,7 @@ class TinierTransformerHPAAFat32(nn.Module):
         effective_channels = len(self.paa_factors) * num_channels
         effective_window = window_size // min_factor
 
-        self.model = TinierTransformer(
+        self.model = MicroHAR(
             num_channels=effective_channels,
             window_size=effective_window,
             num_classes=num_classes,
@@ -79,9 +79,9 @@ class TinierTransformerHPAAFat32(nn.Module):
         return self.model(x)
 
 
-@register_model("tinier_tf_hpaa")
-class TinierTransformerHPAA(nn.Module):
-    """tinier_tf_paa with hierarchical PAA (depth=2, dim=20, default config)."""
+@register_model("microhar_hpaa")
+class MicroHARHPAA(nn.Module):
+    """microhar_paa with hierarchical PAA (depth=2, dim=20, default config)."""
 
     def __init__(
         self,
@@ -105,7 +105,7 @@ class TinierTransformerHPAA(nn.Module):
         effective_channels = len(self.paa_factors) * num_channels
         effective_window = window_size // min_factor
 
-        self.model = TinierTransformer(
+        self.model = MicroHAR(
             num_channels=effective_channels,
             window_size=effective_window,
             num_classes=num_classes,

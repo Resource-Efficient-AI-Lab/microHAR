@@ -5,7 +5,7 @@ champions and three published baselines. Two app modules:
 
 | Module | Target | Models bundled |
 |---|---|---|
-| `:app`  | Samsung Galaxy S9 (Android 10) | 7 (paa_lite_f2, paa, paa_fat32, tinier_tf, tinierhar, microbi_convlstm, mlp_mixer) |
+| `:app`  | Samsung Galaxy S9 (Android 10) | 7 (paa_lite_f2, paa, paa_fat32, microhar, tinierhar, microbi_convlstm, mlp_mixer) |
 | `:wear` | TicWatch S2 (Wear OS 2.x, Snapdragon Wear 2100, armv7-a) | 6 (mlp_mixer dropped — 12× outlier in size) |
 
 Both modules share four core files (`OnnxBenchmark`, `BatteryProbe`,

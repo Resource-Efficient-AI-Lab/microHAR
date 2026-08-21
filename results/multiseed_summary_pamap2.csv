@@ -1,10 +1,10 @@
 model,n_seeds,across_mean,across_std
-tinier_tf,5,0.8117,0.0155
-tinier_tf_paa,5,0.8075,0.015
-tinier_tf_paa_fat32,5,0.8066,0.0108
+microhar,5,0.8117,0.0155
+microhar_paa,5,0.8075,0.015
+microhar_paa_fat32,5,0.8066,0.0108
 tinierhar,5,0.8019,0.0156
-tinier_tf_paa_lite_b2,5,0.7981,0.0102
-tinier_tf_paa_lite,5,0.7912,0.0138
-tinier_tf_paa_lite_f2,5,0.7706,0.0274
+microhar_paa_lite_b2,5,0.7981,0.0102
+microhar_paa_lite,5,0.7912,0.0138
+microhar_paa_lite_f2,5,0.7706,0.0274
 mlp_mixer,5,0.7633,0.0082
 microbi_convlstm,5,0.733,0.0163

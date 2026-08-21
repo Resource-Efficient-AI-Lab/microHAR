@@ -14,10 +14,11 @@ from torch.utils.flop_counter import FlopCounterMode
 from src.models import create_model
 
 MODELS = [
-    "tinier_tf_paa_lite_f2", "tinier_tf_paa_lite_b2", "tinier_tf_paa_lite",
-    "tinier_tf_paa_lite_k3", "tinier_tf_paa_lite_b2f2", "tinier_tf_paa_lite_b3f2",
-    "tinier_tf_paa_lite_min", "tinier_tf_paa", "tinier_tf_paa_fat32",
-    "tinier_tf", "tinierhar", "microbi_convlstm", "mlp_mixer",
+    "microhar_paa_lite_f2", "microhar_paa_lite_b2", "microhar_paa_lite",
+    "microhar_paa_lite_k3", "microhar_paa_lite_b2f2", "microhar_paa_lite_b3f2",
+    "microhar_paa_lite_min", "microhar_paa", "microhar_paa_fat32",
+    "microhar", "tinierhar", "tinierhar_4k", "microbi_convlstm",
+    "microbi_convlstm_4k", "mlp_mixer",
     "deepconvlstm", "tinyhar_gru", "mlp_har", "mobilenet", "tcn", "xtinyhar",
 ]
 

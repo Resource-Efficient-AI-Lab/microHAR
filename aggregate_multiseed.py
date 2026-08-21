@@ -23,14 +23,14 @@ for s in [123, 456, 789, 2024]:
     SEEDS[s] = f"results/results_seed{s}.csv"
 
 MODELS = [
-    "tinier_tf_paa_lite_f2",
-    "tinier_tf_paa_lite",
-    "tinier_tf_paa_lite_b2",
-    "tinier_tf_paa",
+    "microhar_paa_lite_f2",
+    "microhar_paa_lite",
+    "microhar_paa_lite_b2",
+    "microhar_paa",
     "tinierhar",
-    "tinier_tf",
+    "microhar",
     "microbi_convlstm",
-    "tinier_tf_paa_fat32",
+    "microhar_paa_fat32",
     "mlp_mixer",
 ]
 

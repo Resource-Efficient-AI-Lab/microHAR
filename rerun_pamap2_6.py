@@ -17,12 +17,12 @@ BASE_CFG = Path("configs/default.yaml")
 CFG_DIR = Path("configs")
 
 MODELS = [
-    "tinier_tf_paa_lite_f2",
-    "tinier_tf_paa_lite_b2",
-    "tinier_tf_paa_lite",
-    "tinier_tf_paa_fat32",
-    "tinier_tf_paa",
-    "tinier_tf",
+    "microhar_paa_lite_f2",
+    "microhar_paa_lite_b2",
+    "microhar_paa_lite",
+    "microhar_paa_fat32",
+    "microhar_paa",
+    "microhar",
     "tinierhar",
     "microbi_convlstm",
     "mlp_mixer",

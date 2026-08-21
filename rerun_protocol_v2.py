@@ -25,18 +25,18 @@ CFG_DIR = Path("configs")
 
 MODELS = [
     # Champion-deciding ablation tail (never multi-seeded before)
-    "tinier_tf_paa_lite_b2f2",   # 3.4K / 34K MACs — the contested row
-    "tinier_tf_paa_lite_b3f2",   # 3.4K / 40K MACs
-    "tinier_tf_paa_lite_min",    # 3.4K / 30K MACs
+    "microhar_paa_lite_b2f2",   # 3.4K / 34K MACs — the contested row
+    "microhar_paa_lite_b3f2",   # 3.4K / 40K MACs
+    "microhar_paa_lite_min",    # 3.4K / 30K MACs
     # The nine headline models
-    "tinier_tf_paa_lite_f2",     # 3.5K claimed champion
-    "tinier_tf_paa_lite_b2",     # 4.2K
-    "tinier_tf_paa_lite",        # 4.5K
-    "tinier_tf_paa",             # 9.5K
+    "microhar_paa_lite_f2",     # 3.5K claimed champion
+    "microhar_paa_lite_b2",     # 4.2K
+    "microhar_paa_lite",        # 4.5K
+    "microhar_paa",             # 9.5K
     "tinierhar",                 # 9.6K
-    "tinier_tf",                 # 9.8K
+    "microhar",                 # 9.8K
     "microbi_convlstm",          # 10.5K
-    "tinier_tf_paa_fat32",       # 12.4K (wst)
+    "microhar_paa_fat32",       # 12.4K (wst)
     "mlp_mixer",                 # 421K upper bound (slowest — last)
 ]
 

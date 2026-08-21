@@ -21,14 +21,14 @@ CFG_DIR = Path("configs")
 RES_DIR = Path("results")
 
 MODELS = [
-    "tinier_tf_paa_lite_f2",    # 3.5K headline
-    "tinier_tf_paa_lite",       # 4.5K sub-5K ablation baseline
-    "tinier_tf_paa_lite_b2",    # 4.2K alternative sub-5K
-    "tinier_tf_paa",            # 9.5K PAA reference
+    "microhar_paa_lite_f2",    # 3.5K headline
+    "microhar_paa_lite",       # 4.5K sub-5K ablation baseline
+    "microhar_paa_lite_b2",    # 4.2K alternative sub-5K
+    "microhar_paa",            # 9.5K PAA reference
     "tinierhar",                # 9.6K TinierHAR baseline
-    "tinier_tf",                # 9.8K no-PAA / former accuracy champion
+    "microhar",                # 9.8K no-PAA / former accuracy champion
     "microbi_convlstm",         # 10.5K efficiency reference
-    "tinier_tf_paa_fat32",      # 12.4K new MAC-accuracy champion
+    "microhar_paa_fat32",      # 12.4K new MAC-accuracy champion
     "mlp_mixer",                # 421K upper bound
 ]
 

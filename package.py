@@ -4,7 +4,7 @@ Exports a registered model to ONNX (FP32 + INT8 quantized), benchmarks
 single-inference CPU latency via ONNX Runtime, and reports file sizes.
 
 Usage:
-    python package.py --model tinier_tf --dataset uci_har
+    python package.py --model microhar --dataset uci_har
     python package.py --model crcr --dataset uci_har --output-dir mobile_models/
 
 Notes:

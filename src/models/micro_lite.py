@@ -12,8 +12,8 @@ from .registry import register_model
 from .tinierhar import TinierHAR
 
 
-@register_model("tinier_lite")
-class TinierLite(TinierHAR):
+@register_model("micro_lite")
+class MicroLite(TinierHAR):
     """TinierHAR with nb_conv_blocks=2 instead of 4 (4 total blocks instead of 6)."""
 
     def __init__(self, num_channels, window_size, num_classes, **kwargs):

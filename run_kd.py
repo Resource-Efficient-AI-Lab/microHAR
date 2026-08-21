@@ -6,7 +6,7 @@ For each CV fold:
 
 Usage:
     python run_kd.py --teacher mlp_mixer --student microbi_convlstm --dataset uci_har
-    python run_kd.py --teacher mlp_mixer --student tinier_tf --dataset uci_har --T 4 --alpha 0.3
+    python run_kd.py --teacher mlp_mixer --student microhar --dataset uci_har --T 4 --alpha 0.3
 """
 
 import argparse

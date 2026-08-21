@@ -2,7 +2,7 @@
 
 Target: match or beat MicroBi-ConvLSTM's energy profile while surpassing
 its accuracy. Uses only 2 conv blocks (vs TinierHAR's 6) and a single
-Transformer layer (vs tinier_tf's 2 layers).
+Transformer layer (vs microhar's 2 layers).
 
 Architecture:
   Conv1d(C → 16, k=5) + BN + ReLU + MaxPool(2)

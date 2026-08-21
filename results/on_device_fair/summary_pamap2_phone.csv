@@ -1,10 +1,10 @@
 label,n,e_current_mean_uj,e_current_std_uj,e_counter_mean_uj,e_counter_std_uj,latency_ms_mean
-p2_tinier_tf_paa_lite_f2 (4.8K / 169K MACs),5,848.7,50.0,1021.6,169.8,0.253
-p2_tinier_tf_paa_lite_b2 (6.7K / 282K MACs),5,922.4,47.2,1065.5,65.6,0.29
-p2_tinier_tf_paa_lite (7.0K / 372K MACs),10,978.8,64.5,1151.1,84.7,0.35
-p2_tinier_tf_paa (12.6K / 467K MACs),5,1154.0,43.8,1238.5,98.8,0.43
-p2_tinier_tf_paa_fat32 (17.4K / 534K MACs),5,1058.6,133.3,1249.1,156.2,0.384
-p2_tinier_tf (13.0K / 975K MACs),5,1562.3,43.4,1818.7,143.0,0.663
+p2_microhar_paa_lite_f2 (4.8K / 169K MACs),5,848.7,50.0,1021.6,169.8,0.253
+p2_microhar_paa_lite_b2 (6.7K / 282K MACs),5,922.4,47.2,1065.5,65.6,0.29
+p2_microhar_paa_lite (7.0K / 372K MACs),10,978.8,64.5,1151.1,84.7,0.35
+p2_microhar_paa (12.6K / 467K MACs),5,1154.0,43.8,1238.5,98.8,0.43
+p2_microhar_paa_fat32 (17.4K / 534K MACs),5,1058.6,133.3,1249.1,156.2,0.384
+p2_microhar (13.0K / 975K MACs),5,1562.3,43.4,1818.7,143.0,0.663
 p2_tinierhar (23.8K / 1264K MACs),5,1580.0,62.3,1725.8,151.7,0.612
 p2_microbi_convlstm (12.5K / 605K MACs),5,844.7,68.2,1084.6,164.9,0.239
 p2_mlp_mixer (441.7K / 8309K MACs),5,4870.6,336.8,5454.2,262.0,2.284

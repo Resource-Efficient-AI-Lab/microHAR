@@ -22,12 +22,12 @@ ROOT = Path(__file__).parent
 
 # key -> (display name, family, csv label fragment phone, csv label fragment watch)
 MODELS = {
-    "tinier_tf_paa_lite_f2": ("f2", "micro", "tinier_tf_paa_lite_f2", "paa_lite_f2"),
-    "tinier_tf_paa_lite_b2": ("b2", "micro", "tinier_tf_paa_lite_b2", "paa_lite_b2"),
-    "tinier_tf_paa_lite": ("lite", "micro", "tinier_tf_paa_lite (", "paa_lite ("),
-    "tinier_tf_paa_fat32": ("wst", "micro", "tinier_tf_paa_fat32", "paa_fat32"),
-    "tinier_tf_paa": ("paa", "micro", "tinier_tf_paa ", "paa ("),
-    "tinier_tf": ("microHAR", "micro", "tinier_tf ", "tinier_tf ("),
+    "microhar_paa_lite_f2": ("f2", "micro", "microhar_paa_lite_f2", "paa_lite_f2"),
+    "microhar_paa_lite_b2": ("b2", "micro", "microhar_paa_lite_b2", "paa_lite_b2"),
+    "microhar_paa_lite": ("lite", "micro", "microhar_paa_lite (", "paa_lite ("),
+    "microhar_paa_fat32": ("wst", "micro", "microhar_paa_fat32", "paa_fat32"),
+    "microhar_paa": ("paa", "micro", "microhar_paa ", "paa ("),
+    "microhar": ("microHAR", "micro", "microhar ", "microhar ("),
     "tinierhar": ("TinierHAR", "rnn", "tinierhar", "tinierhar"),
     "microbi_convlstm": ("MicroBi", "rnn", "microbi_convlstm", "microbi_lstm"),
     "mlp_mixer": ("MLP-Mixer", "bound", "mlp_mixer", None),  # not deployable on watch

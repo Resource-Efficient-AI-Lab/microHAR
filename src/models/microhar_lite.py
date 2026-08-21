@@ -1,4 +1,4 @@
-"""tinier_tf shrunk for efficiency.
+"""microhar shrunk for efficiency.
 
 Reduces the Transformer backend from (depth=2, dim=20) to (depth=1, dim=16),
 keeping TinierHAR's conv front intact. Aims for a middleground: higher
@@ -6,11 +6,11 @@ accuracy than MicroBi-ConvLSTM, lower energy than TinierHAR.
 """
 
 from .registry import register_model
-from .tinier_tf import TinierTransformer
+from .microhar import MicroHAR
 
 
-@register_model("tinier_tf_lite")
-class TinierTransformerLite(TinierTransformer):
+@register_model("microhar_lite")
+class MicroHARLite(MicroHAR):
     """TinierHAR conv front + single tiny Transformer layer (dim=16)."""
 
     def __init__(self, num_channels, window_size, num_classes, **kwargs):

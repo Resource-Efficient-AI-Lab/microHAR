@@ -14,8 +14,8 @@ from .registry import register_model
 from .tinierhar import ConvBlock
 
 
-@register_model("tinier_la")
-class TinierHAR_LA(nn.Module):
+@register_model("micro_la")
+class MicroLA(nn.Module):
     """TinierHAR with softmax layer attention over matching-size conv outputs."""
 
     def __init__(

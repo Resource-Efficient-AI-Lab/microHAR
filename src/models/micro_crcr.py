@@ -26,8 +26,8 @@ from .registry import register_model
 from .tinierhar import ConvBlock
 
 
-@register_model("tinier_crcr")
-class TinierCRCR(nn.Module):
+@register_model("micro_crcr")
+class MicroCRCR(nn.Module):
     """TinierHAR conv front + directional LSTM pipeline."""
 
     def __init__(

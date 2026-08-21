@@ -2,7 +2,7 @@
 
 ## Abstract
 
-We built a unified benchmarking harness for Human Activity Recognition (HAR) on UCI HAR and used it to (a) faithfully reproduce **11 published baselines** ranging from 9.6K to 556K parameters, (b) explore **30+ custom architectural variants** to map the accuracy–efficiency Pareto frontier, and (c) test orthogonal training-time techniques including PAA preprocessing and knowledge distillation. Our best 9.6K-parameter model (`kd_tinierhar_from_mlp_mixer`) achieves W-F1 = 0.9615, surpassing the original TinierHAR (0.9586 in our hands; 0.9637 reported with paper hyperparameter tuning). For accuracy-per-MAC, our `tinier_tf_paa_fat32` (12.4K params, 123K MACs) delivers W-F1 = 0.9597 — within 0.7% of MLP-Mixer (421.7K params, 562K MACs) at ~1/30 the parameters. We document several genuinely surprising negative results that contradict standard advice (residuals don't help at this depth, depthwise-separable conv is slower than dense conv on small GPU kernels, hybrid pooling underperforms BiLSTM's last-timestep aggregation).
+We built a unified benchmarking harness for Human Activity Recognition (HAR) on UCI HAR and used it to (a) faithfully reproduce **11 published baselines** ranging from 9.6K to 556K parameters, (b) explore **30+ custom architectural variants** to map the accuracy–efficiency Pareto frontier, and (c) test orthogonal training-time techniques including PAA preprocessing and knowledge distillation. Our best 9.6K-parameter model (`kd_tinierhar_from_mlp_mixer`) achieves W-F1 = 0.9615, surpassing the original TinierHAR (0.9586 in our hands; 0.9637 reported with paper hyperparameter tuning). For accuracy-per-MAC, our `microhar_paa_fat32` (12.4K params, 123K MACs) delivers W-F1 = 0.9597 — within 0.7% of MLP-Mixer (421.7K params, 562K MACs) at ~1/30 the parameters. We document several genuinely surprising negative results that contradict standard advice (residuals don't help at this depth, depthwise-separable conv is slower than dense conv on small GPU kernels, hybrid pooling underperforms BiLSTM's last-timestep aggregation).
 
 ---
 
@@ -50,7 +50,7 @@ Throughout this report, model variants follow a `<base>_<modifier>[_<modifier>]`
 |---|---|
 | `tinyhar` | TinyHAR baseline: Conv2d → conv-channel-attention → BiGRU → time-attention → FC |
 | `tinierhar` | TinierHAR baseline: 6× Depthwise-Separable Conv2d (2 with maxpool + 4 residual) → BiGRU → Bahdanau attention → FC |
-| `tinier_tf` | TinierHAR's conv front + tiny pre-LayerNorm Transformer backend (replaces the BiGRU) |
+| `microhar` | TinierHAR's conv front + tiny pre-LayerNorm Transformer backend (replaces the BiGRU) |
 | `microbi_convlstm` | 2× Conv1d + maxpool → Bidirectional LSTM → last timestep → FC |
 | `crcr`, `crrc` | Pipeline orderings: Conv-RNN-Conv-RNN, Conv-RNN-RNN-Conv |
 | `mlp_mixer` | MLP-Mixer for HAR (alternating token-mixing and channel-mixing MLPs) |
@@ -89,8 +89,8 @@ These suffixes can be stacked (in order) on any base architecture:
 
 ### Worked example
 
-`tinier_tf_paa_lite_b2f2` decodes to:
-- `tinier_tf` → TinierHAR conv front + Transformer backend
+`microhar_paa_lite_b2f2` decodes to:
+- `microhar` → TinierHAR conv front + Transformer backend
 - `paa` → with PAA(factor=2) at the input (128 → 64 timesteps)
 - `lite` → small Transformer (dim=16, depth=1)
 - `b2` → `nb_conv_blocks=2` (drop 2 of the 4 default residual conv blocks)
@@ -188,11 +188,11 @@ Recombining TinierHAR's 2D conv front with different temporal backends:
 | Variant | Params | W-F1 | Note |
 |---|---|---|---|
 | **TinierHAR (baseline)** | 9.6K | 0.9577 | reference |
-| **`tinier_tf`** | 9.8K | **0.9659** | 2D conv + Transformer (dim=20, depth=2) — accuracy champion |
-| **`tinier_tf_paa`** | 9.5K | 0.9573 | + PAA(2) preprocessing |
-| **`tinier_tf_paa_fat32`** | 12.4K | 0.9597 | + fat-shallow Transformer (dim=32, depth=1) |
+| **`microhar`** | 9.8K | **0.9659** | 2D conv + Transformer (dim=20, depth=2) — accuracy champion |
+| **`microhar_paa`** | 9.5K | 0.9573 | + PAA(2) preprocessing |
+| **`microhar_paa_fat32`** | 12.4K | 0.9597 | + fat-shallow Transformer (dim=32, depth=1) |
 
-**Key result**: TinierHAR's 2D Conv kernel (5,1) front is genuinely load-bearing. Replacing the BiGRU temporal backend with a tiny Transformer (`tinier_tf`) yields +0.5% W-F1 while remaining at 9.8K parameters.
+**Key result**: TinierHAR's 2D Conv kernel (5,1) front is genuinely load-bearing. Replacing the BiGRU temporal backend with a tiny Transformer (`microhar`) yields +0.5% W-F1 while remaining at 9.8K parameters.
 
 ### 4.4 Negative Results Worth Documenting
 
@@ -220,15 +220,15 @@ A crucial finding from our profiler refactor: **on devices without cuDNN-fused k
 
 | Model | Params | MACs | Reuse (MACs/Param) | What it implies for mobile |
 |---|---|---|---|---|
-| `tinier_tf_paa` | 9.5K | **120K** | 13× | excellent |
-| `tinier_tf_paa_fat32` | 12.4K | **123K** | **10×** | excellent |
+| `microhar_paa` | 9.5K | **120K** | 13× | excellent |
+| `microhar_paa_fat32` | 12.4K | **123K** | **10×** | excellent |
 | `microbi_convlstm` | 10.5K | 436K | 42× | RNN unrolling penalty |
 | `tinierhar` | 9.6K | 500K | 52× | similar penalty |
 | `mlp_mixer` | 421.7K | 562K | **1.3×** | each weight ~once |
 | `crcr` | 21K | 1.1M | 52× | ⚠️ |
 | `deepconvlstm` | 556K | 120M | 216× | ⚠️ catastrophic on mobile |
 
-**The implication is striking**: MLP-Mixer has 44× more parameters than `tinier_tf_paa` but uses only 4.7× more MACs because each weight is touched essentially once per inference. RNNs look "small" by parameter count but unroll into much larger MAC counts. **DeepConvLSTM's 120M MACs would be catastrophic on a phone** — its 0.93 GPU energy reading is an artifact of cuDNN's amortization.
+**The implication is striking**: MLP-Mixer has 44× more parameters than `microhar_paa` but uses only 4.7× more MACs because each weight is touched essentially once per inference. RNNs look "small" by parameter count but unroll into much larger MAC counts. **DeepConvLSTM's 120M MACs would be catastrophic on a phone** — its 0.93 GPU energy reading is an artifact of cuDNN's amortization.
 
 ---
 
@@ -238,8 +238,8 @@ Piecewise Aggregate Approximation — averaging over non-overlapping windows at 
 
 | Model | W-F1 | Energy | vs base |
 |---|---|---|---|
-| `tinier_tf` (baseline, no PAA) | 0.9659 | 319K uJ | — |
-| `tinier_tf_paa` (PAA(2)) | 0.9611 | 227K uJ | -0.5% acc, **-29% energy** |
+| `microhar` (baseline, no PAA) | 0.9659 | 319K uJ | — |
+| `microhar_paa` (PAA(2)) | 0.9611 | 227K uJ | -0.5% acc, **-29% energy** |
 
 The reason: PAA halves the post-conv sequence (32 → 16), and attention's O(N²) compute drops 4×. We confirmed via single-trial measurement; multi-trial measurements show the energy advantage holds with high variance.
 
@@ -256,29 +256,29 @@ We extended PAA in three ways. Only the original fixed averaging worked cleanly:
 
 **Lesson**: fixed averaging is a strong inductive bias for HAR signal preprocessing. Making it learnable adds capacity that doesn't get used; making it multi-scale adds noise.
 
-### 6.2 Pushing PAA below 5K params (`tinier_tf_paa_lite` ablation)
+### 6.2 Pushing PAA below 5K params (`microhar_paa_lite` ablation)
 
-Starting from `tinier_tf_paa_lite` (4.5K params, Transformer dim=16 depth=1, 115K MACs, W-F1 0.955), we ablated three independent cuts to the TinierHAR conv front — reducing the residual depth, halving the conv width, and shrinking the kernel — to see how much fat remained at the smallest scale we'd built. (See the §2.5 glossary if any of the suffixes are unfamiliar.)
+Starting from `microhar_paa_lite` (4.5K params, Transformer dim=16 depth=1, 115K MACs, W-F1 0.955), we ablated three independent cuts to the TinierHAR conv front — reducing the residual depth, halving the conv width, and shrinking the kernel — to see how much fat remained at the smallest scale we'd built. (See the §2.5 glossary if any of the suffixes are unfamiliar.)
 
 | Variant name | Plain-language change | Params | MACs (K) | W-F1 |
 |---|---|---|---|---|
-| `tinier_tf_paa_lite` | Baseline: 4 residual blocks, 4 initial conv filters, kernel size 5 | 4.5K | 115 | 0.9547 |
-| `tinier_tf_paa_lite_b2` | Drop 2 of 4 residual conv blocks (`nb_conv_blocks` 4 → 2) | 4.2K | 81 | **0.9591** |
-| **`tinier_tf_paa_lite_f2`** ⭐ | Halve initial conv filters (`nb_filters` 4 → 2) — also shrinks the linear projection into the Transformer (72→36 channels) | **3.5K** | **47** | **0.9575** |
-| `tinier_tf_paa_lite_k3` | Smaller time-kernel (`kernel_size` 5 → 3) | 4.4K | 103 | 0.9531 |
-| `tinier_tf_paa_lite_b2f2` | Both: halve filters AND drop 2 residual blocks | 3.4K | 34 | 0.9504 |
-| `tinier_tf_paa_lite_b3f2` | Halve filters AND drop just 1 residual block | 3.4K | 40 | 0.9430 |
-| `tinier_tf_paa_lite_min` | All three cuts at once (filters 2, 2 residual blocks, kernel 3) | 3.4K | 30 | 0.9468 |
+| `microhar_paa_lite` | Baseline: 4 residual blocks, 4 initial conv filters, kernel size 5 | 4.5K | 115 | 0.9547 |
+| `microhar_paa_lite_b2` | Drop 2 of 4 residual conv blocks (`nb_conv_blocks` 4 → 2) | 4.2K | 81 | **0.9591** |
+| **`microhar_paa_lite_f2`** ⭐ | Halve initial conv filters (`nb_filters` 4 → 2) — also shrinks the linear projection into the Transformer (72→36 channels) | **3.5K** | **47** | **0.9575** |
+| `microhar_paa_lite_k3` | Smaller time-kernel (`kernel_size` 5 → 3) | 4.4K | 103 | 0.9531 |
+| `microhar_paa_lite_b2f2` | Both: halve filters AND drop 2 residual blocks | 3.4K | 34 | 0.9504 |
+| `microhar_paa_lite_b3f2` | Halve filters AND drop just 1 residual block | 3.4K | 40 | 0.9430 |
+| `microhar_paa_lite_min` | All three cuts at once (filters 2, 2 residual blocks, kernel 3) | 3.4K | 30 | 0.9468 |
 
 **Findings:**
 - **Single cuts can lift accuracy.** Both `_b2` (fewer residual blocks) and `_f2` (halved filters) improved over baseline by trimming overcapacity — the 4-block residual stack and 4-filter conv were both wider than the post-PAA signal needed.
 - **Cuts do not compose.** Any pair of cuts pushed accuracy below the baseline noise band — once the model is at 2 initial filters, capacity is the bottleneck and additional trimming hurts.
 - **Kernel size 5 is genuinely load-bearing post-PAA.** The only single cut that hurt accuracy was shrinking the time-kernel from 5 to 3, suggesting the wider time-receptive field carries signal even when the input has already been averaged.
-- **`_f2` is the new sub-5K champion**: 3.5K params, 47K MACs, W-F1 0.9575. This is a **60% MAC reduction** over the `paa_lite` baseline and an **80% reduction** over `tinier_tf_paa` (9.5K, 120K MACs), with no statistical accuracy loss.
+- **`_f2` is the new sub-5K champion**: 3.5K params, 47K MACs, W-F1 0.9575. This is a **60% MAC reduction** over the `paa_lite` baseline and an **80% reduction** over `microhar_paa` (9.5K, 120K MACs), with no statistical accuracy loss.
 
 **On energy measurement at this scale:** desktop-GPU energy ranged 65-80K µJ across the seven variants with no clean correlation to MAC count, confirming that the GPU launch-overhead floor (~1.6 ms latency per inference, regardless of model size) dominates below 50K MACs. **MAC count remains the only meaningful efficiency metric in this regime** — measurable energy differences only emerge on actual mobile hardware where MAC-amortized cost dominates over the fixed kernel-launch cost.
 
-**A note on measurement noise.** When re-running `tinier_tf_lite` to disambiguate prior conflicting numbers (0.9542 in original profiling vs 0.9622 in a later re-profile), three consecutive 5-fold runs produced W-F1 values of 0.9542, 0.9583, 0.9622 — a 0.8% spread despite identical code, configuration, and random seed (42). PyTorch CUDA is not bitwise-deterministic by default (cuDNN selects implementation algorithms based on hardware state and free-memory layout, which varies between runs). At per-fold std ≈ 0.014, single-run accuracy gaps below ~1% are not statistically distinguishable. The Round 7 results above should be read with this in mind: `_b2`'s +0.44% advantage and `_f2`'s +0.28% are best characterized as **"no degradation despite large MAC cuts"** rather than confirmed accuracy gains.
+**A note on measurement noise.** When re-running `microhar_lite` to disambiguate prior conflicting numbers (0.9542 in original profiling vs 0.9622 in a later re-profile), three consecutive 5-fold runs produced W-F1 values of 0.9542, 0.9583, 0.9622 — a 0.8% spread despite identical code, configuration, and random seed (42). PyTorch CUDA is not bitwise-deterministic by default (cuDNN selects implementation algorithms based on hardware state and free-memory layout, which varies between runs). At per-fold std ≈ 0.014, single-run accuracy gaps below ~1% are not statistically distinguishable. The Round 7 results above should be read with this in mind: `_b2`'s +0.44% advantage and `_f2`'s +0.28% are best characterized as **"no degradation despite large MAC cuts"** rather than confirmed accuracy gains.
 
 ---
 
@@ -301,24 +301,24 @@ We distilled MLP-Mixer (421.7K, 0.965 W-F1) into 10 different students:
 | `microbi_bigru` | 0.9318 | 0.9324 | +0.07% | neutral |
 | `crrc` | 0.9426 | 0.9416 | -0.11% | neutral |
 | `microbi_paa` | 0.9383 | 0.9327 | **-0.56%** | ❌ HURT |
-| `tinier_tf_paa_fat32` | 0.9597 | 0.9598 | +0.01% | at ceiling |
+| `microhar_paa_fat32` | 0.9597 | 0.9598 | +0.01% | at ceiling |
 
 **Patterns:**
 - KD reliably helps when student has architectural slack (BiLSTM aggregation can refine)
 - KD hurts when student input is heavily preprocessed (microbi_paa with averaging — soft labels become noise)
-- KD plateaus when student is already near teacher (tinier_tf_paa_fat32)
+- KD plateaus when student is already near teacher (microhar_paa_fat32)
 
 ### 7.2 Counter-Intuitive: Bigger Teacher > More-Accurate Teacher
 
-We tested `tinier_tf` (0.9659, slightly higher mean accuracy AND lower variance) as an alternative teacher:
+We tested `microhar` (0.9659, slightly higher mean accuracy AND lower variance) as an alternative teacher:
 
-| Student | + MLP-Mixer (421K) | + tinier_tf (9.8K) |
+| Student | + MLP-Mixer (421K) | + microhar (9.8K) |
 |---|---|---|
 | `crcr` | **+0.53%** | -0.33% |
 | `microbi_paa_pre` | **+0.41%** | +0.08% |
 | `microbi_convlstm` | **+0.17%** | -0.63% |
 
-**MLP-Mixer wins on every student despite slightly lower argmax accuracy.** The richer "dark knowledge" in its softer probability distributions (a consequence of greater representational capacity) transfers more useful information than tinier_tf's near-one-hot outputs. This is consistent with the KD literature: **teacher capacity > teacher accuracy** for transferred information.
+**MLP-Mixer wins on every student despite slightly lower argmax accuracy.** The richer "dark knowledge" in its softer probability distributions (a consequence of greater representational capacity) transfers more useful information than microhar's near-one-hot outputs. This is consistent with the KD literature: **teacher capacity > teacher accuracy** for transferred information.
 
 ---
 
@@ -328,16 +328,16 @@ After all experiments, the per-goal champions on UCI HAR are:
 
 | Goal | Champion | Params | MACs | W-F1 |
 |---|---|---|---|---|
-| **Lowest MACs (overall)** ⭐ | **`tinier_tf_paa_lite_f2`** | **3.5K** | **47K** | 0.958 |
-| **Smallest model** ⭐ | **`tinier_tf_paa_lite_f2`** | **3.5K** | 47K | 0.958 |
-| Best at sub-5K scale | `tinier_tf_paa_lite_b2` | 4.2K | 81K | 0.959 |
-| Best MACs/accuracy | **`tinier_tf_paa_fat32`** | 12.4K | 123K | 0.960 |
-| Lowest MACs (>9K params) | `tinier_tf_paa` | 9.5K | 120K | 0.957 |
+| **Lowest MACs (overall)** ⭐ | **`microhar_paa_lite_f2`** | **3.5K** | **47K** | 0.958 |
+| **Smallest model** ⭐ | **`microhar_paa_lite_f2`** | **3.5K** | 47K | 0.958 |
+| Best at sub-5K scale | `microhar_paa_lite_b2` | 4.2K | 81K | 0.959 |
+| Best MACs/accuracy | **`microhar_paa_fat32`** | 12.4K | 123K | 0.960 |
+| Lowest MACs (>9K params) | `microhar_paa` | 9.5K | 120K | 0.957 |
 | Lowest energy (desktop GPU) | `microbi_convlstm` | 10.5K | 436K | 0.943 |
 | KD-boosted ultra-tiny | `kd_microbi_paa_pre` | 10.5K | 218K | 0.944 |
 | Best 21K-scale | `kd_crcr_from_mlp_mixer` | 21K | 1.1M | 0.946 |
 | Best at TinierHAR scale ⭐ | **`kd_tinierhar_from_mlp_mixer`** | 9.6K | 500K | **0.962** |
-| Highest absolute accuracy at tiny | `tinier_tf` | 9.8K | 232K | 0.966 |
+| Highest absolute accuracy at tiny | `microhar` | 9.8K | 232K | 0.966 |
 | Highest absolute accuracy | `mlp_mixer` (teacher) | 421K | 562K | 0.965 |
 
 ---
@@ -345,7 +345,7 @@ After all experiments, the per-goal champions on UCI HAR are:
 ## 9. Key Lessons
 
 1. **MACs predict mobile energy better than parameters** — RNNs amortize weights ~50× per inference; MLP-Mixer ~1.3×. Mobile rankings will differ from desktop.
-2. **TinierHAR's 2D conv front is load-bearing** — the (5,1) kernel preserving per-channel features is consistently +1% better than 1D variants. Combining it with a Transformer backend (`tinier_tf`) yields our best result.
+2. **TinierHAR's 2D conv front is load-bearing** — the (5,1) kernel preserving per-channel features is consistently +1% better than 1D variants. Combining it with a Transformer backend (`microhar`) yields our best result.
 3. **PAA + attention is a clean accuracy/energy trade** — quadratic savings on attention compute for a small accuracy hit.
 4. **Knowledge distillation reliably lifts the floor** — +0.4–1.4% on most students at zero inference cost. Bigger teacher matters more than more-accurate teacher.
 5. **Many "standard" optimizations fail at this scale** — residuals, depthwise-separable convs, hybrid pooling, projection bottlenecks, learned PAA all underperformed plain alternatives. The cuDNN fast path is hard to beat with extra ops.

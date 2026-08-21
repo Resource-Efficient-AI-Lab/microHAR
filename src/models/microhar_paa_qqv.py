@@ -1,4 +1,4 @@
-"""tinier_tf_paa with QQ^T attention (no K matrix) and dim=28.
+"""microhar_paa with QQ^T attention (no K matrix) and dim=28.
 
 Two efficiency tweaks combined:
   1. dim=28 instead of 32 — fewer matmul ops in every layer
@@ -63,8 +63,8 @@ class _TFBlockQQT(nn.Module):
         return x
 
 
-@register_model("tinier_tf_paa_fat_qqv_h1_d2")
-class TinierTransformerPAAFatQQV_H1_D2(nn.Module):
+@register_model("microhar_paa_fat_qqv_h1_d2")
+class MicroHARPAAFatQQV_H1_D2(nn.Module):
     """fat_qqv_h1 but with depth=2.
 
     Tests if more depth helps QQ^T + single-head: more layers might
@@ -76,7 +76,7 @@ class TinierTransformerPAAFatQQV_H1_D2(nn.Module):
         super().__init__()
         kwargs.setdefault("heads", 1)
         kwargs.setdefault("depth", 2)
-        self.model = TinierTransformerPAAFatQQV(
+        self.model = MicroHARPAAFatQQV(
             num_channels=num_channels,
             window_size=window_size,
             num_classes=num_classes,
@@ -87,8 +87,8 @@ class TinierTransformerPAAFatQQV_H1_D2(nn.Module):
         return self.model(x)
 
 
-@register_model("tinier_tf_paa_fat_qqv_h1_slim")
-class TinierTransformerPAAFatQQV_H1_Slim(nn.Module):
+@register_model("microhar_paa_fat_qqv_h1_slim")
+class MicroHARPAAFatQQV_H1_Slim(nn.Module):
     """fat_qqv_h1 with shaved conv channels (nb_filters=3 instead of 4).
 
     Reduces 2F channels going into the transformer projection (6 vs 8).
@@ -100,7 +100,7 @@ class TinierTransformerPAAFatQQV_H1_Slim(nn.Module):
         super().__init__()
         kwargs.setdefault("heads", 1)
         kwargs.setdefault("nb_filters", 3)
-        self.model = TinierTransformerPAAFatQQV(
+        self.model = MicroHARPAAFatQQV(
             num_channels=num_channels,
             window_size=window_size,
             num_classes=num_classes,
@@ -111,8 +111,8 @@ class TinierTransformerPAAFatQQV_H1_Slim(nn.Module):
         return self.model(x)
 
 
-@register_model("tinier_tf_paa_fat_qqv_h1")
-class TinierTransformerPAAFatQQV_H1(nn.Module):
+@register_model("microhar_paa_fat_qqv_h1")
+class MicroHARPAAFatQQV_H1(nn.Module):
     """Single-head variant of fat_qqv. Skips reshape/permute overhead.
 
     Same dim=28 but heads=1, so the full 28-dim attention space is used
@@ -124,7 +124,7 @@ class TinierTransformerPAAFatQQV_H1(nn.Module):
     def __init__(self, num_channels, window_size, num_classes, **kwargs):
         super().__init__()
         kwargs.setdefault("heads", 1)
-        self.model = TinierTransformerPAAFatQQV(
+        self.model = MicroHARPAAFatQQV(
             num_channels=num_channels,
             window_size=window_size,
             num_classes=num_classes,
@@ -135,8 +135,8 @@ class TinierTransformerPAAFatQQV_H1(nn.Module):
         return self.model(x)
 
 
-@register_model("tinier_tf_paa_fat_qqv")
-class TinierTransformerPAAFatQQV(nn.Module):
+@register_model("microhar_paa_fat_qqv")
+class MicroHARPAAFatQQV(nn.Module):
     """PAA + TinierHAR conv + 1 wide TF block with QQ^T attention.
 
     Defaults: PAA(2), dim=28, depth=1, heads=2.

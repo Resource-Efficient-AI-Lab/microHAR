@@ -1,11 +1,11 @@
 """1D conv front + PAA + tiny Transformer.
 
-Mirrors tinier_tf_paa's architecture but swaps TinierHAR's 2D conv front
+Mirrors microhar_paa's architecture but swaps TinierHAR's 2D conv front
 (kernel (5,1) preserving per-channel features) for MicroBi's plain 1D conv.
 
 Hypothesis: 1D conv is more GPU-friendly than 2D (one big GEMM vs the
 per-channel slicing pattern), so this should be more energy-efficient
-than tinier_tf_paa, possibly at some accuracy cost.
+than microhar_paa, possibly at some accuracy cost.
 
 Architecture:
   Input (B, 128, 9) -> PAA(2) -> (B, 64, 9)

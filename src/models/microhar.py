@@ -22,8 +22,8 @@ from .tinierhar import ConvBlock
 from .tiny_tf import _TFBlock
 
 
-@register_model("tinier_tf")
-class TinierTransformer(nn.Module):
+@register_model("microhar")
+class MicroHAR(nn.Module):
     """TinierHAR's conv front + tiny Transformer backend."""
 
     def __init__(
