@@ -1,0 +1,6 @@
+model,n,e_current_mean_uj,e_current_std_uj,latency_us_mean,latency_us_std,counter_agreement_pct,note
+tinyhar,5,3594.8,273.6,1876,12,24.4,
+deepconvlstm,5,39777.4,1249.4,18780,447,9.9,
+mobilenet1d,5,1094.9,23.6,488,5,12.3,
+tcn,5,8980.9,202.6,4409,80,15.4,later of two sessions
+xtinyhar,5,1342.6,31.6,598,2,15.6,
