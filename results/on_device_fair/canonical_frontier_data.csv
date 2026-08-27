@@ -1,0 +1,15 @@
+model,display,family,params_k,macs_k,phone_e_mean,phone_e_std,watch_e_mean,watch_e_std,wf1_mean,wf1_std,multiseed
+microhar_paa_lite_f2,f2,micro,3.5,84,456,29,606,304,0.9469,0.0039,1
+microhar_paa_lite_b2,b2,micro,4.2,121,521,23,618,106,0.9503,0.0032,1
+microhar_paa_lite,lite,micro,4.5,151,544,17,1099,349,0.9519,0.0014,1
+microhar_paa_wst,wst,micro,12.4,277,563,48,997,180,0.9558,0.0038,1
+microhar_paa,paa,micro,9.5,238,644,41,1071,185,0.9575,0.0035,1
+microhar,microHAR,micro,9.8,517,850,30,1439,565,0.9563,0.0045,1
+tinierhar,TinierHAR,compact,9.6,455,709,46,1342,356,0.9571,0.0020,1
+microbi_convlstm,MicroBi,compact,10.5,420,490,34,850,101,0.9262,0.0061,1
+mlp_mixer,MLP-Mixer,bound,421.7,8013,4479,238,,,0.9588,0.0014,1
+tinyhar_gru,TinyHAR,other,21.4,3293,3595,274,,,0.8991,,0
+mobilenet,MobileNet 1D,other,207.2,1317,1095,24,,,0.9165,,0
+xtinyhar,XTinyHAR,other,285.8,2549,1343,32,,,0.9505,,0
+tcn,TCN,other,206.8,31293,8981,203,,,0.9387,,0
+deepconvlstm,DeepConvLSTM,other,556.4,119552,39777,1249,,,0.9304,,0
