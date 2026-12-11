@@ -22,3 +22,5 @@ paper/
 /verify_bib.py
 /verify_suspect.py
 /fetched.bib
+/REPORT.md
+/phase1_baselines.pdf
