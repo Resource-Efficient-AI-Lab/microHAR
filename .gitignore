@@ -9,3 +9,16 @@ datasets.zip
 paper_v2/
 paper_v3/
 paper/
+# Local secrets
+.env
+# Paper-writing material (kept locally; not part of the code release)
+/PAPER_AUDIT.md
+/REVISION_PLAN.md
+/RE_REVIEW.md
+/bib_qa.py
+/fetch_canonical.py
+/fetch_crossref.py
+/rewrite_bib.py
+/verify_bib.py
+/verify_suspect.py
+/fetched.bib
